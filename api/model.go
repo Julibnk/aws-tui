@@ -2,11 +2,10 @@ package api
 
 import (
 	"bytes"
+	"github.com/sirupsen/logrus"
 	"os/exec"
 	"slices"
 	"strings"
-
-	"github.com/sirupsen/logrus"
 )
 
 type Model struct {
@@ -17,8 +16,9 @@ type Model struct {
 	Tail         string
 	Ec2Instances []EC2
 	Bucket       string
-	Buckets      []string
-	BucketNode   *S3Node
+	// Buckets      []string
+	RootNode   *S3Node
+	BucketNode *S3Node
 }
 
 type EC2 struct {
@@ -30,12 +30,12 @@ type EC2 struct {
 }
 
 type S3Node struct {
-	Name string
-	Path string
-	// date *time.Date
-	IsFile   bool
-	Parent   *S3Node
-	Children []*S3Node
+	Name        string
+	Path        string
+	IsFile      bool
+	Parent      *S3Node
+	SelectedIdx int
+	Children    []*S3Node
 }
 
 func (m *Model) SelectProfile(i int) {
@@ -44,7 +44,12 @@ func (m *Model) SelectProfile(i int) {
 
 func (m *Model) UpdateProfiles() {
 
-	output, err := exec.Command("aws", "configure", "list-profiles").CombinedOutput()
+	output, err := exec.Command(
+		"aws",
+		"configure",
+		"list-profiles",
+	).CombinedOutput()
+
 	if err != nil {
 		panic(err)
 	}
@@ -60,7 +65,12 @@ func (m *Model) UpdateProfiles() {
 func (m *Model) SearchLogGroups() {
 
 	// aws logs tail $(aws logs describe-log-groups --profile=$AWS_PROFILE | jq -r '.[] | map(.logGroupName) | .[]' | fzf --height=10) --profile=$AWS_PROFILE --follow
-	awsCmd := exec.Command("aws", "logs", "describe-log-groups", "--profile", m.Profile)
+	awsCmd := exec.Command(
+		"aws",
+		"logs",
+		"describe-log-groups",
+		"--profile", m.Profile,
+	)
 	jqCmd := exec.Command("jq", "-r", ".[] | map(.logGroupName) | .[]")
 	// jqCmd := exec.Command("jq")
 
@@ -88,7 +98,13 @@ func (m *Model) SearchLogGroups() {
 func (m *Model) TailLog() {
 
 	// aws logs tail $(aws logs describe-log-groups --profile=$AWS_PROFILE | jq -r '.[] | map(.logGroupName) | .[]' | fzf --height=10) --profile=$AWS_PROFILE --follow
-	awsCmd := exec.Command("aws", "logs", "tail", m.LogGroup, "--profile", m.Profile)
+	awsCmd := exec.Command(
+		"aws",
+		"logs",
+		"tail",
+		m.LogGroup,
+		"--profile",
+		m.Profile)
 
 	pipe, _ := awsCmd.Output()
 
@@ -104,7 +120,12 @@ func (m *Model) SearchInstanceList() {
 	// aws logs tail $(aws logs describe-log-groups --profile=$AWS_PROFILE | jq -r '.[] | map(.logGroupName) | .[]' | fzf --height=10) --profile=$AWS_PROFILE --follow
 	logrus.Debug("search instance")
 
-	awsCmd := exec.Command("aws", "ec2", "describe-instances", "--profile", m.Profile)
+	awsCmd := exec.Command(
+		"aws",
+		"ec2",
+		"describe-instances",
+		"--profile", m.Profile,
+	)
 	// jqCmd := exec.Command("jq", "-r", ".[] | map(.Reservations) | .[]")o
 
 	jqCmd := exec.Command("jq", "-r", ".Reservations | [.[] | .Instances[]]")
@@ -131,17 +152,35 @@ func (m *Model) SearchInstanceList() {
 
 func (m *Model) UpdateBuckets() {
 
-	cmd, err := exec.Command("aws", "s3", "ls", "--profile", m.Profile).CombinedOutput()
+	cmd, err := exec.Command(
+		"aws",
+		"s3",
+		"ls",
+		"--profile",
+		m.Profile,
+	).CombinedOutput()
+
 	if err != nil {
 		panic(err)
 	}
 	s := strings.Split(string(cmd), "\n")
 	s = s[:len(s)-1]
 
+	m.RootNode = &S3Node{
+		Name:        "s3://",
+		Path:        "",
+		Children:    []*S3Node{},
+		SelectedIdx: 0,
+	}
+
 	for _, b := range s {
-		logrus.Debug(b)
 		a := strings.Split(b, " ")
-		m.Buckets = append(m.Buckets, a[2])
+		m.RootNode.Children = append(m.RootNode.Children, &S3Node{
+			Name:        a[2],
+			Path:        "s3://",
+			Children:    []*S3Node{},
+			SelectedIdx: 0,
+		})
 	}
 
 }
@@ -149,14 +188,30 @@ func (m *Model) UpdateBuckets() {
 func (m *Model) LsBucket() {
 
 	//TODO: buscar primer nivel y hacer recursve en una goroutine
-	uri := "s3://" + m.Bucket + "/"
+	uri := m.RootNode.Name + m.Bucket + "/"
 
-	cmd, err := exec.Command("aws", "s3", "ls", "--profile", m.Profile, uri).CombinedOutput()
+	cmd, err := exec.Command(
+		"aws",
+		"s3",
+		"ls",
+		"--profile", m.Profile,
+		uri,
+	).CombinedOutput()
+
 	if err != nil {
 		panic(err)
 	}
 
-	m.BucketNode = &S3Node{Name: m.Bucket, Path: "", Children: []*S3Node{}}
+	for _, bucketNode := range m.RootNode.Children {
+		if m.Bucket == bucketNode.Name {
+			m.BucketNode = bucketNode
+		}
+	}
+
+	if m.BucketNode == nil {
+		panic("inconsistent bucket error")
+	}
+
 	lines := strings.Split(string(cmd), "\n")
 	lines = lines[:len(lines)-1]
 
@@ -176,12 +231,30 @@ func (m *Model) LsBucket() {
 	}
 }
 
-func search(profile string, bucket string, path string, content chan S3Node, rootNode *S3Node) {
+func search(
+	profile string,
+	bucket string,
+	path string,
+	content chan S3Node,
+	rootNode *S3Node) {
 
 	path = strings.Replace(path, "/", "", 1)
-	parentNode := &S3Node{Name: path, Path: "", Children: []*S3Node{}, Parent: rootNode}
+	parentNode := &S3Node{
+		Name:        path,
+		Path:        "",
+		Children:    []*S3Node{},
+		Parent:      rootNode,
+		SelectedIdx: 0,
+	}
 
-	cmd, err2 := exec.Command("aws", "s3", "ls", "--profile", profile, "--recursive", bucket+"/"+path).CombinedOutput()
+	cmd, err2 := exec.Command(
+		"aws",
+		"s3",
+		"ls",
+		"--profile", profile,
+		"--recursive", bucket+"/"+path,
+	).CombinedOutput()
+
 	if err2 != nil {
 		panic(err2)
 	}
@@ -193,11 +266,9 @@ func search(profile string, bucket string, path string, content chan S3Node, roo
 	for _, item := range cmdParsed {
 		splited := strings.Split(item, " ")
 		file := splited[len(splited)-1]
-		files = append(files, file)
-		logrus.Warn(file)
-	}
 
-	logrus.Warn("files len:", len(files))
+		files = append(files, file)
+	}
 
 	recursive(parentNode, files, 0)
 
@@ -206,28 +277,18 @@ func search(profile string, bucket string, path string, content chan S3Node, roo
 }
 
 func recursive(parentNode *S3Node, files []string, level int) {
-	// logrus.Warn("       ")
-	// logrus.Warn("Parent node: ", parentNode)
-
-	// for _, file := range files {
-	// 	logrus.Warn("Parent files ", file)
-	// }
 
 	fullPath := parentNode.Path + parentNode.Name
-	//Distinct children
 
-	//map with child name and file indicator
+	//Distinct children
 	childs := make(map[string]bool)
 	for _, file := range files {
-
-		// logrus.Warn("Start process file: ", file)
 
 		if file == fullPath || !strings.Contains(file, fullPath) {
 			break
 		}
 
 		relativePath := strings.Replace(file, fullPath, "", 1)
-		// logrus.Warn("Relative path: ", relativePath)
 		splitedPath := strings.Split(relativePath, "/")
 		child := splitedPath[1]
 
@@ -242,23 +303,20 @@ func recursive(parentNode *S3Node, files []string, level int) {
 
 	for child, isFile := range childs {
 
-		// logrus.Warn("Start process file: ", file)
-
-		// if file == fullPath || !strings.Contains(file, fullPath) {
-		// 	break
-		// }
-		//
-		// relativePath := strings.Replace(file, fullPath, "", 1)
-		// // logrus.Warn("Relative path: ", relativePath)
-		// splitedPath := strings.Split(relativePath, "/")
-		// splitedPath = splitedPath[1:]
-
 		if isFile {
 			//Is a file
-			parentNode.Children = append(parentNode.Children, &S3Node{Name: child, Path: fullPath, IsFile: true, Children: nil, Parent: parentNode})
+			parentNode.Children = append(
+				parentNode.Children,
+				&S3Node{
+					Name:     child,
+					Path:     fullPath,
+					IsFile:   true,
+					Children: nil,
+					Parent:   parentNode,
+				},
+			)
 		} else {
 			//Is a folder
-			// folder := splitedPath[0]
 			var childNode *S3Node
 			for _, children := range parentNode.Children {
 				//If the folder node exists already should use that
@@ -269,7 +327,15 @@ func recursive(parentNode *S3Node, files []string, level int) {
 			}
 
 			if childNode == nil {
-				childNode = &S3Node{Name: child, Path: fullPath + "/", IsFile: false, Children: nil, Parent: parentNode}
+				childNode = &S3Node{
+					Name:        child,
+					Path:        fullPath + "/",
+					IsFile:      false,
+					Children:    nil,
+					Parent:      parentNode,
+					SelectedIdx: 0,
+				}
+
 				parentNode.Children = append(parentNode.Children, childNode)
 			}
 

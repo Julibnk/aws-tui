@@ -8,6 +8,9 @@ import (
 	"github.com/sirupsen/logrus"
 )
 
+const folderIcon = "\uf07b"
+const fileIcon = "\uf15b"
+
 type Ui struct {
 	*tview.Application
 	*tview.Pages
@@ -152,8 +155,10 @@ const (
 
 type S3Page struct {
 	*tview.Grid
+	parentList   *tview.List
 	list         *tview.List
 	previewList  *tview.List
+	pathText     *tview.TextView
 	selectedNode *api.S3Node
 	model        *api.Model
 	pages        *tview.Pages
@@ -162,39 +167,30 @@ type S3Page struct {
 func (p *S3Page) Show() {
 	p.pages.SwitchToPage(string(kindS3))
 	p.model.UpdateBuckets()
+	p.pathText.SetText("Select a bucket:")
 
-	for i := 0; i < len(p.model.Buckets); i++ {
-		p.list.AddItem(p.model.Buckets[i], "", rune(0), nil)
-	}
-	for i := 0; i < len(p.model.Buckets); i++ {
-		p.previewList.AddItem(p.model.Buckets[i], "", rune(0), nil)
+	for i := 0; i < len(p.model.RootNode.Children); i++ {
+		p.list.AddItem(p.model.RootNode.Children[i].Name, "", rune(0), nil)
 	}
 
 	p.list.SetSelectedFunc(func(i int, main string, _ string, r rune) {
 
 		if p.model.BucketNode == nil {
-			p.model.Bucket = p.model.Buckets[i]
+			p.model.Bucket = p.model.RootNode.Children[i].Name
 			p.model.LsBucket()
 			p.selectedNode = p.model.BucketNode
 		} else {
 			p.selectedNode = p.selectedNode.Children[i]
 		}
 
-		p.list.Clear()
-		p.previewList.Clear()
-
-		for _, c := range p.selectedNode.Children {
-			p.list.AddItem(c.Name, "", rune(0), nil)
-		}
-
-		for _, c := range p.selectedNode.Children[0].Children {
-			p.previewList.AddItem(c.Name, "", rune(0), nil)
-		}
+		p.refresh()
 
 	})
 
 	p.list.SetChangedFunc(func(i int, main string, _ string, r rune) {
 		if p.model.BucketNode != nil {
+			p.selectedNode.SelectedIdx = i
+			// p.refresh()
 			p.previewList.Clear()
 			for _, b := range p.selectedNode.Children[i].Children {
 				p.previewList.AddItem(b.Name, "", rune(0), nil)
@@ -206,58 +202,86 @@ func (p *S3Page) Show() {
 
 		if event.Rune() == 'l' {
 			p.selectedNode = p.selectedNode.Children[p.list.GetCurrentItem()]
-
-			p.list.Clear()
-			for _, c := range p.selectedNode.Children {
-				p.list.AddItem(c.Name, "", rune(0), nil)
-			}
-
-			p.previewList.Clear()
-			for _, b := range p.selectedNode.Children[0].Children {
-				p.previewList.AddItem(b.Name, "", rune(0), nil)
-			}
-
+			p.refresh()
 		}
 
 		if event.Rune() == 'h' {
-
-			logrus.Warn("selectedNode 1: ", p.selectedNode)
 			p.selectedNode = p.selectedNode.Parent
-			logrus.Warn("selectedNode 2: ", p.selectedNode)
-
-			p.list.Clear()
-			for _, c := range p.selectedNode.Children {
-				p.list.AddItem(c.Name, "", rune(0), nil)
-			}
-
-			p.previewList.Clear()
-			for _, b := range p.selectedNode.Children[0].Children {
-				p.previewList.AddItem(b.Name, "", rune(0), nil)
-			}
-
+			p.refresh()
 		}
 
 		return event
-
 	})
 
 }
 
+func getFileText(n *api.S3Node) string {
+	var text string
+	if n.IsFile {
+		text = fileIcon + n.Name
+	} else {
+		text = folderIcon + n.Name
+	}
+	return text
+}
+
+func (p *S3Page) refresh() {
+	logrus.Warn("              ")
+	logrus.Warn("Start refresh")
+	logrus.Warn("selectedNode: ", p.selectedNode)
+	logrus.Warn("parent: ", p.selectedNode.Parent)
+	logrus.Warn("Children: ", p.selectedNode.Children[p.selectedNode.SelectedIdx])
+
+	p.pathText.SetText(p.selectedNode.Path + p.selectedNode.Name)
+
+	p.parentList.Clear()
+	if p.selectedNode.Parent != nil {
+		for _, c := range p.selectedNode.Parent.Children {
+			p.parentList.AddItem(getFileText(c), "", rune(0), nil)
+		}
+		p.parentList.SetCurrentItem(p.selectedNode.Parent.SelectedIdx)
+		logrus.Warn("parent list indx: ", p.selectedNode.Parent.SelectedIdx)
+	}
+
+	p.list.Clear()
+	for _, c := range p.selectedNode.Children {
+		p.list.AddItem(getFileText(c), "", rune(0), nil)
+	}
+
+	logrus.Warn("sel node indx: ", p.selectedNode.SelectedIdx)
+	p.list.SetCurrentItem(p.selectedNode.SelectedIdx)
+
+	p.previewList.Clear()
+	for _, c := range p.selectedNode.Children[p.selectedNode.SelectedIdx].Children {
+		p.previewList.AddItem(getFileText(c), "", rune(0), nil)
+	}
+	logrus.Warn("preview lsit indx: ", p.selectedNode.Children[p.selectedNode.SelectedIdx].SelectedIdx)
+	p.previewList.SetCurrentItem(p.selectedNode.Children[p.selectedNode.SelectedIdx].SelectedIdx)
+
+}
+
 func NewS3Page(m *api.Model, p *tview.Pages, n *NavBar) *S3Page {
-	l := tview.NewList().ShowSecondaryText(false)
-	l2 := tview.NewList().ShowSecondaryText(false)
-	l.SetInputCapture(util.WithListInputCapture(l))
-	l2.SetInputCapture(util.WithListInputCapture(l2))
+	parentList := tview.NewList().ShowSecondaryText(false)
+	parentList.SetInputCapture(util.WithListInputCapture(parentList)).SetBorder(true)
+	list := tview.NewList().ShowSecondaryText(false)
+	list.SetInputCapture(util.WithListInputCapture(list)).SetBorder(true)
+	previewList := tview.NewList().ShowSecondaryText(false)
+	previewList.SetInputCapture(util.WithListInputCapture(previewList)).SetBorder(true)
+	pathText := tview.NewTextView().SetText("sfadfas")
 
 	return &S3Page{
 		model:       m,
 		pages:       p,
-		list:        l,
-		previewList: l2,
-		Grid: tview.NewGrid().SetRows(1, 0).SetColumns(0).SetBorders(false).
-			AddItem(n, 0, 0, 1, 1, 0, 0, false).
-			AddItem(l, 1, 0, 1, 1, 0, 0, true).
-			AddItem(l2, 1, 1, 1, 1, 0, 0, false),
+		parentList:  parentList,
+		list:        list,
+		previewList: previewList,
+		pathText:    pathText,
+		Grid: tview.NewGrid().SetRows(1, 1, 0).SetColumns(-1, -3, -2).SetBorders(false).
+			AddItem(n, 0, 0, 1, 3, 0, 0, false).
+			AddItem(pathText, 1, 0, 1, 3, 0, 0, false).
+			AddItem(parentList, 2, 0, 1, 1, 0, 0, false).
+			AddItem(list, 2, 1, 1, 1, 0, 0, true).
+			AddItem(previewList, 2, 2, 1, 1, 0, 0, false),
 	}
 }
 
