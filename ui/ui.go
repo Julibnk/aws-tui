@@ -2,7 +2,10 @@ package ui
 
 import (
 	"github.com/gdamore/tcell/v2"
+	"github.com/julibnk/aws-tui/api"
+	"github.com/julibnk/aws-tui/util"
 	"github.com/rivo/tview"
+	"github.com/sirupsen/logrus"
 )
 
 type Ui struct {
@@ -10,99 +13,112 @@ type Ui struct {
 	*tview.Pages
 
 	NavBar       *NavBar
-	ProfileModal *ProfileModal
+	ProfileModal *ProfileList
 	LogGroupList *LogGroupList
+	Log          *tview.TextView
+	S3Page       *S3Page
+	EC2Page      *EC2Page
+	DebugPage    *tview.TextView
+
+	*api.Model
 }
 
-type Pages string
+func (ui *Ui) SelectProfile(i int, s1, s2 string, r rune) {
+	logrus.Debug("select profileee")
+	ui.Model.SelectProfile(i)
+	ui.Model.SearchLogGroups()
 
-const (
-	PageCloudwatch Pages = "CloudWatch"
-	PageEC2        Pages = "EC2"
-	PageS3         Pages = "S3"
-	PageProfiles   Pages = "Profiles"
-)
+	ui.ProfileModal.List.SetItemText(i, "[green]"+s1, "")
 
-func NewUi(app *App) *Ui {
+	ui.NavBar.profile.SetLabel("(p) " + ui.Model.Profile)
+	for i := 0; i < len(ui.Model.LogGroups); i++ {
+		ui.LogGroupList.AddItem(ui.Model.LogGroups[i], "", rune(0), nil)
+	}
+	ui.ProfileModal.close()
+	ui.Application.SetFocus(ui.LogGroupList.List)
+}
 
-	ui := Ui{}
-	ui.Application = tview.NewApplication()
-	ui.ProfileModal = NewProfileModal(app)
+func (app *App) InitUi() {
+
+	ui := Ui{
+		Model:       &api.Model{},
+		Application: tview.NewApplication(),
+		Pages:       tview.NewPages(),
+	}
+
+	ui.Model.UpdateProfiles()
+
+	ui.ProfileModal = NewProfileList(ui.Model, ui.Pages, ui.SelectProfile)
 	ui.NavBar = NewNavBar()
 	ui.LogGroupList = NewLogGroupList(app)
+	ui.Log = tview.NewTextView().SetText(string(kindCloudwatch))
 
-	grid := tview.NewGrid().SetRows(1, 0).SetColumns(40, 0).SetBorders(false)
-	grid.AddItem(ui.NavBar, 0, 0, 1, 2, 0, 0, true)
-	flex := tview.NewFlex().SetDirection(tview.FlexRow).
-		AddItem(tview.NewTextView().SetDynamicColors(true).SetText("[yellow]> "), 1, 1, false).
-		AddItem(ui.LogGroupList, 0, 2, false)
+	ui.EC2Page = NewEc2Page(ui.Model, ui.Pages, ui.NavBar)
+	ui.S3Page = NewS3Page(ui.Model, ui.Pages, ui.NavBar)
+	ui.DebugPage = tview.NewTextView()
 
-	flex.SetTitle("LogGroups")
-	flex.SetBorder(true)
-	grid.AddItem(flex, 1, 0, 1, 1, 0, 0, true)
-	// grid.AddItem(ui.LogGroupList, 1, 0, 1, 1, 0, 0, true)
-	grid.AddItem(tview.NewTextView().SetText(string(PageCloudwatch)), 1, 1, 1, 1, 0, 0, true)
+	grid := tview.NewGrid().SetRows(1, 0).SetColumns(40, 0).SetBorders(false).
+		AddItem(ui.NavBar, 0, 0, 1, 2, 0, 0, true).
+		AddItem(ui.LogGroupList.container, 1, 0, 1, 1, 0, 0, true).
+		AddItem(ui.Log, 1, 1, 1, 1, 0, 0, true)
 
-	grid2 := tview.NewGrid().SetRows(1, 0).SetColumns(0).SetBorders(false)
-	grid2.AddItem(ui.NavBar, 0, 0, 1, 1, 0, 0, true)
-	grid2.AddItem(tview.NewTextView().SetText(string(PageEC2)), 1, 1, 1, 1, 0, 0, true)
-
-	grid3 := tview.NewGrid().SetRows(1, 0).SetColumns(0).SetBorders(false)
-	grid3.AddItem(ui.NavBar, 0, 0, 1, 1, 0, 0, true)
-	grid3.AddItem(tview.NewTextView().SetText(string(PageS3)), 1, 1, 1, 1, 0, 0, true)
-
-	ui.Pages = tview.NewPages()
-	ui.Pages.AddPage(string(PageCloudwatch), grid, true, true)
-	ui.Pages.AddPage(string(PageEC2), grid2, true, false)
-	ui.Pages.AddPage(string(PageS3), grid3, true, false)
-
-	ui.Pages.AddPage(string(PageProfiles), ui.ProfileModal.container, true, true)
+	ui.Pages.
+		AddPage(string(kindCloudwatch), grid, true, true).
+		AddPage(string(kindEC2), ui.EC2Page, true, false).
+		AddPage(string(kindS3), ui.S3Page, true, false).
+		AddPage(string(kindProfiles), ui.ProfileModal.container, true, true).
+		AddPage(string(kindDebug), ui.DebugPage, true, false)
 
 	ui.NavBar.cloudWatch.SetSelectedFunc(func() {
-		ui.Pages.SwitchToPage("CloudWatch")
+		ui.Pages.SwitchToPage(string(kindCloudwatch))
 	})
 	ui.NavBar.ec2.SetSelectedFunc(func() {
-		ui.Pages.SwitchToPage("Ec2")
+		ui.EC2Page.Show()
 	})
 	ui.NavBar.s3.SetSelectedFunc(func() {
-		ui.Pages.SwitchToPage("S3")
+		ui.S3Page.Show()
 	})
 
 	ui.Application.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
 		if event.Rune() == 'p' {
-			if n, _ := ui.Pages.GetFrontPage(); n == string(PageProfiles) {
-				ui.Pages.HidePage(string(PageProfiles))
+			if n, _ := ui.Pages.GetFrontPage(); n == string(kindProfiles) {
+				ui.Pages.HidePage(string(kindProfiles))
 			} else {
-				ui.Pages.ShowPage(string(PageProfiles))
+				ui.Pages.ShowPage(string(kindProfiles))
+				ui.ProfileModal.Show()
 			}
 		}
 
-		if app.Profile == "" {
+		if ui.Model.Profile == "" {
 			return event
 		}
 
 		if event.Rune() == '1' {
-			if n, _ := ui.Pages.GetFrontPage(); n != string(PageCloudwatch) {
-				ui.Pages.SwitchToPage(string(PageCloudwatch))
+			if n, _ := ui.Pages.GetFrontPage(); n != string(kindCloudwatch) {
+				ui.Pages.SwitchToPage(string(kindCloudwatch))
 			}
 		}
-
 		if event.Rune() == '2' {
-			if n, _ := ui.Pages.GetFrontPage(); n != string(PageEC2) {
-				ui.Pages.SwitchToPage(string(PageEC2))
+			if n, _ := ui.Pages.GetFrontPage(); n != string(kindEC2) {
+				ui.EC2Page.Show()
 			}
 		}
 		if event.Rune() == '3' {
-			if n, _ := ui.Pages.GetFrontPage(); n != string(PageS3) {
-				ui.Pages.SwitchToPage(string(PageS3))
+			if n, _ := ui.Pages.GetFrontPage(); n != string(kindS3) {
+				ui.S3Page.Show()
+			}
+		}
+		if event.Rune() == '3' {
+			if n, _ := ui.Pages.GetFrontPage(); n != string(kindS3) {
+				ui.S3Page.Show()
 			}
 		}
 		return event
 	})
-	return &ui
+	app.Ui = &ui
 }
 
-func (ui *Ui) NewModal(p tview.Primitive, width, height int, closeFn func()) tview.Primitive {
+func NewModal(p tview.Primitive, width, height int, closeFn func()) tview.Primitive {
 	m := tview.NewFlex().
 		AddItem(nil, 0, 1, false).
 		AddItem(tview.NewFlex().SetDirection(tview.FlexRow).
@@ -122,4 +138,180 @@ func (ui *Ui) NewModal(p tview.Primitive, width, height int, closeFn func()) tvi
 		return event
 	})
 	return m
+}
+
+type Pages string
+
+const (
+	kindCloudwatch Pages = "CloudWatch"
+	kindEC2        Pages = "EC2"
+	kindS3         Pages = "S3"
+	kindDebug      Pages = "Debug"
+	kindProfiles   Pages = "Profiles"
+)
+
+type S3Page struct {
+	*tview.Grid
+	list         *tview.List
+	previewList  *tview.List
+	selectedNode *api.S3Node
+	model        *api.Model
+	pages        *tview.Pages
+}
+
+func (p *S3Page) Show() {
+	p.pages.SwitchToPage(string(kindS3))
+	p.model.UpdateBuckets()
+
+	for i := 0; i < len(p.model.Buckets); i++ {
+		p.list.AddItem(p.model.Buckets[i], "", rune(0), nil)
+	}
+	for i := 0; i < len(p.model.Buckets); i++ {
+		p.previewList.AddItem(p.model.Buckets[i], "", rune(0), nil)
+	}
+
+	p.list.SetSelectedFunc(func(i int, main string, _ string, r rune) {
+
+		if p.model.BucketNode == nil {
+			p.model.Bucket = p.model.Buckets[i]
+			p.model.LsBucket()
+			p.selectedNode = p.model.BucketNode
+		} else {
+			p.selectedNode = p.selectedNode.Children[i]
+		}
+
+		p.list.Clear()
+		p.previewList.Clear()
+
+		for _, c := range p.selectedNode.Children {
+			p.list.AddItem(c.Name, "", rune(0), nil)
+		}
+
+		for _, c := range p.selectedNode.Children[0].Children {
+			p.previewList.AddItem(c.Name, "", rune(0), nil)
+		}
+
+	})
+
+	p.list.SetChangedFunc(func(i int, main string, _ string, r rune) {
+		if p.model.BucketNode != nil {
+			p.previewList.Clear()
+			for _, b := range p.selectedNode.Children[i].Children {
+				p.previewList.AddItem(b.Name, "", rune(0), nil)
+			}
+		}
+	})
+
+	p.Grid.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
+
+		if event.Rune() == 'l' {
+			p.selectedNode = p.selectedNode.Children[p.list.GetCurrentItem()]
+
+			p.list.Clear()
+			for _, c := range p.selectedNode.Children {
+				p.list.AddItem(c.Name, "", rune(0), nil)
+			}
+
+			p.previewList.Clear()
+			for _, b := range p.selectedNode.Children[0].Children {
+				p.previewList.AddItem(b.Name, "", rune(0), nil)
+			}
+
+		}
+
+		if event.Rune() == 'h' {
+
+			logrus.Warn("selectedNode 1: ", p.selectedNode)
+			p.selectedNode = p.selectedNode.Parent
+			logrus.Warn("selectedNode 2: ", p.selectedNode)
+
+			p.list.Clear()
+			for _, c := range p.selectedNode.Children {
+				p.list.AddItem(c.Name, "", rune(0), nil)
+			}
+
+			p.previewList.Clear()
+			for _, b := range p.selectedNode.Children[0].Children {
+				p.previewList.AddItem(b.Name, "", rune(0), nil)
+			}
+
+		}
+
+		return event
+
+	})
+
+}
+
+func NewS3Page(m *api.Model, p *tview.Pages, n *NavBar) *S3Page {
+	l := tview.NewList().ShowSecondaryText(false)
+	l2 := tview.NewList().ShowSecondaryText(false)
+	l.SetInputCapture(util.WithListInputCapture(l))
+	l2.SetInputCapture(util.WithListInputCapture(l2))
+
+	return &S3Page{
+		model:       m,
+		pages:       p,
+		list:        l,
+		previewList: l2,
+		Grid: tview.NewGrid().SetRows(1, 0).SetColumns(0).SetBorders(false).
+			AddItem(n, 0, 0, 1, 1, 0, 0, false).
+			AddItem(l, 1, 0, 1, 1, 0, 0, true).
+			AddItem(l2, 1, 1, 1, 1, 0, 0, false),
+	}
+}
+
+type EC2Page struct {
+	*tview.Grid
+	list      *tview.List
+	model     *api.Model
+	pages     *tview.Pages
+	table     *tview.Table
+	instances []string
+}
+
+func (p *EC2Page) Show() {
+	p.pages.SwitchToPage(string(kindEC2))
+	p.ShowInstances()
+}
+
+func NewEc2Page(m *api.Model, p *tview.Pages, n *NavBar) *EC2Page {
+	t := tview.NewTable()
+
+	return &EC2Page{
+		model: m,
+		pages: p,
+		table: t,
+		Grid: tview.NewGrid().SetRows(1, 0).SetColumns(0).SetBorders(false).
+			AddItem(n, 0, 0, 1, 1, 0, 0, true).
+			AddItem(t, 1, 1, 1, 1, 0, 0, true),
+	}
+}
+
+func (p *EC2Page) ShowInstances() {
+	p.model.SearchInstanceList()
+	row, col := len(p.model.Ec2Instances), 1
+	//header
+	for r := 0; r > row; r++ {
+
+		ec2 := p.model.Ec2Instances[r]
+		p.table.SetCellSimple(r, col, ec2.Name)
+	}
+
+}
+
+type DebugPage struct {
+	*tview.TextView
+	pages *tview.Pages
+}
+
+func NewDebugPage(p *tview.Pages) *DebugPage {
+	return &DebugPage{
+		TextView: tview.NewTextView(),
+		pages:    p,
+	}
+}
+
+func (p *DebugPage) Show() {
+	p.pages.SwitchToPage(string(kindDebug))
 }

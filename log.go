@@ -11,7 +11,7 @@ import (
 )
 
 func initLogging() (*os.File, error) {
-	level, err := logrus.ParseLevel("debug")
+	level, err := logrus.ParseLevel("warn")
 	if err != nil {
 		logrus.Errorf("parse log level: %v", err)
 		return nil, nil

@@ -1,22 +1,24 @@
 package ui
 
-import "github.com/julibnk/aws-tui/api"
+import (
+	"github.com/julibnk/aws-tui/util"
+)
 
 type App struct {
 	//App data model
-	*api.Model
 
 	//Ui
 	*Ui
+
+	//Color
+	Color *util.Color
 }
 
 func NewApp() *App {
 
-	model := &api.Model{}
-	ui := &Ui{}
+	app := &App{}
+	app.Color = util.NewColors()
+	app.InitUi()
 
-	return &App{
-		Model: model,
-		Ui:    ui,
-	}
+	return app
 }

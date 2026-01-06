@@ -8,11 +8,9 @@ func main() {
 	initLogging()
 
 	app := ui.NewApp()
+	app.Ui.ProfileModal.Show()
 
-	app.Model.UpdateProfiles()
-	ui := ui.NewUi(app)
-
-	if err := ui.Application.SetRoot(ui.Pages, true).EnableMouse(true).SetFocus(ui.Pages).Run(); err != nil {
+	if err := app.Ui.Application.SetRoot(app.Ui.Pages, true).EnableMouse(true).SetFocus(app.Ui.Pages).Run(); err != nil {
 		panic(err)
 	}
 }
