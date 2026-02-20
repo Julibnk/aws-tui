@@ -5,6 +5,7 @@ go 1.24.0
 toolchain go1.24.8
 
 require (
+	github.com/gdamore/tcell v1.4.1
 	github.com/gdamore/tcell/v2 v2.8.1
 	github.com/jroimartin/gocui v0.5.0
 	github.com/rivo/tview v0.42.1-0.20250929082832-e113793670e2

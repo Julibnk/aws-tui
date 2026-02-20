@@ -46,13 +46,16 @@ func NewLogGroupList(app *App) *LogGroupList {
 		})
 
 	lg.InputField = tview.NewInputField()
-	lg.InputField.SetPlaceholder("(f)")
-	lg.InputField.SetPlaceholderStyle(tcell.Style{}.Foreground(tcell.GetColor(app.Color.Yellow).TrueColor()))
-	lg.InputField.SetLabel("Search: ")
-	lg.InputField.SetLabelStyle(tcell.Style{}.Bold(true).Foreground(tcell.GetColor(app.Color.Yellow).TrueColor()))
-	lg.InputField.SetFieldTextColor(tcell.GetColor(app.Color.Yellow).TrueColor())
-	lg.InputField.SetBackgroundColor(tcell.GetColor(app.Color.Bg).TrueColor())
-	lg.InputField.SetFieldBackgroundColor(tcell.GetColor(app.Color.Bg).TrueColor())
+	lg.InputField.SetPlaceholder(" Search (f)")
+	lg.InputField.SetPlaceholderStyle(tcell.Style{}.Bold(true).Foreground(app.Color.Color4).Background(app.Color.Selection_background))
+	// lg.InputField.SetPlaceholderStyle(tcell.Style{}.Bold(true).Foreground(app.Color.Selection_foreground).Background(app.Color.Selection_background))
+	// lg.InputField.SetLabel("Search: ")
+	lg.InputField.SetLabelStyle(tcell.Style{}.Bold(true).Foreground(app.Color.Color4))
+	lg.InputField.SetFieldStyle(tcell.Style{}.Bold(true).Foreground(app.Color.Selection_foreground).Background(app.Color.Selection_background))
+
+	// lg.InputField.SetFieldTextColor(app.Color.Color0)
+	// lg.InputField.SetBackgroundColor(app.Color.Background)
+	// lg.InputField.SetFieldBackgroundColor(app.Color.Color1)
 
 	// Handle Input changes for autocomplete
 	lg.InputField.SetChangedFunc(func(t string) {

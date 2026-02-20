@@ -13,13 +13,14 @@ type NavBar struct {
 	profile    *tview.TextView
 }
 
-func NewNavBar() *NavBar {
+func NewNavBar(app *App) *NavBar {
 
+	s := tcell.StyleDefault.Background(app.Color.Background).Foreground(app.Color.Foreground)
 	nv := &NavBar{
 		Grid:       tview.NewGrid().SetRows(0).SetColumns(20, 20, 20, 0, 20).SetBorders(false),
-		cloudWatch: tview.NewButton("(1) CloudWatch").SetStyle(tcell.StyleDefault.Background(tcell.ColorDarkGreen).Foreground(tcell.ColorRed)),
-		ec2:        tview.NewButton("(2) EC2").SetStyle(tcell.StyleDefault.Background(tcell.ColorDarkGreen).Foreground(tcell.ColorRed)),
-		s3:         tview.NewButton("(3) S3").SetStyle(tcell.StyleDefault.Background(tcell.ColorDarkGreen).Foreground(tcell.ColorRed)),
+		cloudWatch: tview.NewButton("1:CloudWatch").SetStyle(s),
+		ec2:        tview.NewButton("2:EC2").SetStyle(s),
+		s3:         tview.NewButton("3:S3").SetStyle(s),
 		profile:    tview.NewTextView(),
 	}
 
@@ -34,5 +35,4 @@ func NewNavBar() *NavBar {
 	nv.ec2.SetBorder(false)
 
 	return nv
-
 }

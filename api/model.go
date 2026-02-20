@@ -2,10 +2,11 @@ package api
 
 import (
 	"bytes"
-	"github.com/sirupsen/logrus"
 	"os/exec"
 	"slices"
 	"strings"
+
+	"github.com/sirupsen/logrus"
 )
 
 type Model struct {
@@ -179,6 +180,7 @@ func (m *Model) UpdateBuckets() {
 			Name:        a[2],
 			Path:        "s3://",
 			Children:    []*S3Node{},
+			Parent:      m.RootNode,
 			SelectedIdx: 0,
 		})
 	}
@@ -215,20 +217,26 @@ func (m *Model) LsBucket() {
 	lines := strings.Split(string(cmd), "\n")
 	lines = lines[:len(lines)-1]
 
-	for i := 1; i < len(lines); i++ {
+	content := make(chan S3Node, len(lines))
+	for _, line := range lines {
 
-		cols := strings.Split(lines[i], " ")
+		cols := strings.Split(line, " ")
 		folder := cols[len(cols)-1]
 
-		content := make(chan S3Node, 1)
-
+		logrus.Warn("begin search: ", folder)
 		go search(m.Profile, m.Bucket, folder, content, m.BucketNode)
 
-		node := <-content
-		m.BucketNode.Children = append(m.BucketNode.Children, &node)
 		// recursiveLog(&node)
 
 	}
+	for node := range content {
+		logrus.Warn("end search: ", node.Name)
+		m.BucketNode.Children = append(m.BucketNode.Children, &node)
+		if len(m.BucketNode.Children) == len(lines) {
+			close(content)
+		}
+	}
+	// node := <-content
 }
 
 func search(
@@ -241,7 +249,7 @@ func search(
 	path = strings.Replace(path, "/", "", 1)
 	parentNode := &S3Node{
 		Name:        path,
-		Path:        "",
+		Path:        "s3://" + bucket + "/",
 		Children:    []*S3Node{},
 		Parent:      rootNode,
 		SelectedIdx: 0,
@@ -266,9 +274,13 @@ func search(
 	for _, item := range cmdParsed {
 		splited := strings.Split(item, " ")
 		file := splited[len(splited)-1]
-
-		files = append(files, file)
+		files = append(files, rootNode.Path+rootNode.Name+"/"+file)
 	}
+
+	// for _, v := range files {
+	// 	logrus.Warn(v)
+	//
+	// }
 
 	recursive(parentNode, files, 0)
 
@@ -346,17 +358,10 @@ func recursive(parentNode *S3Node, files []string, level int) {
 				}
 			}
 
-			// logrus.Warn("child node: ", childNode)
-			// for _, file := range files {
-			// logrus.Warn("child files ", file)
-			// }
-
 			recursive(childNode, childFiles, level+1)
 		}
 	}
 
-	// logrus.Warn("End Node: ", parentNode)
-	// logrus.Warn("       ")
 }
 
 func recursiveLog(node *S3Node) {

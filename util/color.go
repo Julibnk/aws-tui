@@ -1,23 +1,39 @@
 package util
 
+import "github.com/gdamore/tcell/v2"
+
 type Color struct {
-	White  string
-	Red    string
-	Yellow string
-	Green  string
-	Bg     string
-	Gray   string
+	White      tcell.Color
+	Background tcell.Color
+	Foreground tcell.Color
+
+	Selection_background tcell.Color //Dark gray
+	Selection_foreground tcell.Color //Gray
+
+	Color0 tcell.Color //black
+	Color1 tcell.Color //red
+	Color2 tcell.Color //green
+	Color3 tcell.Color //yellow
+	Color4 tcell.Color //blue
+	Color5 tcell.Color //purple
+	Color6 tcell.Color //blue-green
+	Color7 tcell.Color //yellow 2
 }
 
 func NewColors() *Color {
-	//catpuccin mocha
 	return &Color{
-		White:  "#f5e0dc",
-		Red:    "#f38ba8",
-		Green:  "#40a02b",
-		Yellow: "#f9e2af",
-		Bg:     "#1e1e2e",
-		Gray:   "#cdd6f4",
+		White:                tcell.GetColor("#f9f9f9"),
+		Background:           tcell.GetColor("#090E13"),
+		Foreground:           tcell.GetColor("#C5C9C7"),
+		Selection_background: tcell.GetColor("#393B44"),
+		Selection_foreground: tcell.GetColor("#C5C9C7"),
+		Color0:               tcell.GetColor("#0d0c0c"),
+		Color1:               tcell.GetColor("#c4746e"),
+		Color2:               tcell.GetColor("#8a9a7b"),
+		Color3:               tcell.GetColor("#c4b28a"),
+		Color4:               tcell.GetColor("#8ba4b0"),
+		Color5:               tcell.GetColor("#a292a3"),
+		Color6:               tcell.GetColor("#8ea4a2"),
+		Color7:               tcell.GetColor("#C8C093"),
 	}
 }
-

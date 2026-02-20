@@ -5,6 +5,7 @@ import (
 	"github.com/rivo/tview"
 )
 
+// Apply j and k movements to a list
 func WithListInputCapture(list *tview.List) func(event *tcell.EventKey) *tcell.EventKey {
 	return func(event *tcell.EventKey) *tcell.EventKey {
 		if event.Rune() == 'j' {
