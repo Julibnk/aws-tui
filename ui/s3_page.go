@@ -7,10 +7,12 @@ import (
 	"github.com/rivo/tview"
 )
 
-func NewS3Page(m *api.Model, p *tview.Pages, n *NavBar) *S3Page {
+func NewS3Page(m *api.Model, p *tview.Pages) *S3Page {
+
 	parentList := tview.NewList().ShowSecondaryText(false)
 	parentList.SetInputCapture(util.WithListInputCapture(parentList)).SetBorder(true)
 	list := tview.NewList().ShowSecondaryText(false)
+
 	list.SetInputCapture(util.WithListInputCapture(list)).SetBorder(true)
 	previewList := tview.NewList().ShowSecondaryText(false)
 	previewList.SetInputCapture(util.WithListInputCapture(previewList)).SetBorder(true)
@@ -23,12 +25,11 @@ func NewS3Page(m *api.Model, p *tview.Pages, n *NavBar) *S3Page {
 		list:        list,
 		previewList: previewList,
 		pathText:    pathText,
-		Grid: tview.NewGrid().SetRows(1, 1, 0).SetColumns(-1, -3, -2).SetBorders(false).
-			AddItem(n, 0, 0, 1, 3, 0, 0, false).
-			AddItem(pathText, 1, 0, 1, 3, 0, 0, false).
-			AddItem(parentList, 2, 0, 1, 1, 0, 0, false).
-			AddItem(list, 2, 1, 1, 1, 0, 0, true).
-			AddItem(previewList, 2, 2, 1, 1, 0, 0, false),
+		Grid: tview.NewGrid().SetRows(1, 0).SetColumns(-1, -3, -2).SetBorders(false).
+			AddItem(pathText, 0, 0, 1, 3, 0, 0, false).
+			AddItem(parentList, 1, 0, 1, 1, 0, 0, false).
+			AddItem(list, 1, 1, 1, 1, 0, 0, true).
+			AddItem(previewList, 1, 2, 1, 1, 0, 0, false),
 	}
 }
 
@@ -80,6 +81,9 @@ func (p *S3Page) Show() {
 	p.Grid.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
 
 		if event.Rune() == 'l' {
+			if p.selectedNode == nil {
+				return event
+			}
 
 			if p.selectedNode.Children[p.list.GetCurrentItem()].Path == "s3://" {
 				p.model.Bucket = p.selectedNode.Children[p.list.GetCurrentItem()].Name
@@ -90,6 +94,9 @@ func (p *S3Page) Show() {
 		}
 
 		if event.Rune() == 'h' {
+			if p.selectedNode == nil || p.selectedNode.Parent == nil {
+				return event
+			}
 			p.selectedNode = p.selectedNode.Parent
 			p.refresh()
 		}

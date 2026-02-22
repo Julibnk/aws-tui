@@ -13,17 +13,19 @@ const s3BucketIcon = "\U000f0e0f"
 
 type Ui struct {
 	*tview.Application
+	*tview.Grid
 	*tview.Pages
+	*api.Model
 
 	NavBar       *NavBar
+	Footer       *Footer
 	ProfileModal *ProfileList
-	LogGroupList *LogGroupList
-	Log          *tview.TextView
+
+	//Pages
+	LogGroupPage *LogGroupPage
 	S3Page       *S3Page
 	EC2Page      *EC2Page
-	DebugPage    *tview.TextView
-
-	*api.Model
+	DebugPage    *DebugPage
 }
 
 func (ui *Ui) SelectProfile(i int, s1, s2 string, r rune) {
@@ -33,40 +35,61 @@ func (ui *Ui) SelectProfile(i int, s1, s2 string, r rune) {
 
 	ui.ProfileModal.List.SetItemText(i, "[green]"+s1, "")
 
-	ui.NavBar.profile.SetLabel("(p) " + ui.Model.Profile)
-	for i := 0; i < len(ui.Model.LogGroups); i++ {
-		ui.LogGroupList.AddItem(ui.Model.LogGroups[i], "", rune(0), nil)
-	}
+	ui.LogGroupPage.UpdateList()
+
+	// ui.NavBar.profile.SetLabel("(p) " + ui.Model.Profile)
 	ui.ProfileModal.close()
-	ui.Application.SetFocus(ui.LogGroupList.List)
+	ui.Application.SetFocus(ui.LogGroupPage)
 }
 
 func (app *App) InitUi() {
 
+	a := tview.Theme{
+		PrimitiveBackgroundColor:    app.Color.Background,
+		ContrastBackgroundColor:     app.Color.Foreground,
+		MoreContrastBackgroundColor: tcell.ColorGreen,
+		BorderColor:                 tcell.ColorWhite,
+		TitleColor:                  tcell.ColorWhite,
+		GraphicsColor:               tcell.ColorGray,
+		PrimaryTextColor:            app.Color.Foreground,
+		SecondaryTextColor:          tcell.ColorYellow,
+		TertiaryTextColor:           tcell.ColorGreen,
+		InverseTextColor:            tcell.ColorWhite,
+		ContrastSecondaryTextColor:  tcell.ColorBlack,
+	}
+	tview.Styles = a
+
+	pages := tview.NewPages()
+
+	navBar := NewNavBar(app)
+	footer := NewFooter(app)
+
 	ui := Ui{
+		Grid: tview.NewGrid().SetColumns(0).SetRows(1, 0, 1).SetBorders(false).
+			AddItem(navBar, 0, 0, 1, 1, 0, 0, false).
+			AddItem(pages, 1, 0, 1, 1, 0, 0, true).
+			AddItem(footer, 2, 0, 1, 1, 0, 0, true),
 		Model:       &api.Model{},
 		Application: tview.NewApplication(),
-		Pages:       tview.NewPages(),
+		Pages:       pages,
+		Footer:      footer,
+		NavBar:      navBar,
 	}
 
 	ui.Model.UpdateProfiles()
 
 	ui.ProfileModal = NewProfileList(ui.Model, ui.Pages, ui.SelectProfile)
-	ui.NavBar = NewNavBar(app)
-	ui.LogGroupList = NewLogGroupList(app)
-	ui.Log = tview.NewTextView().SetText(string(kindCloudwatch))
 
-	ui.EC2Page = NewEc2Page(ui.Model, ui.Pages, ui.NavBar)
-	ui.S3Page = NewS3Page(ui.Model, ui.Pages, ui.NavBar)
-	ui.DebugPage = tview.NewTextView()
+	// Init pages
+	ui.LogGroupPage = NewLogGroupList(app)
+	ui.EC2Page = NewEc2Page(ui.Model, ui.Pages)
+	ui.S3Page = NewS3Page(ui.Model, ui.Pages)
+	ui.DebugPage = NewDebugPage(ui.Pages)
 
-	grid := tview.NewGrid().SetRows(1, 0).SetColumns(40, 0).SetBorders(false).
-		AddItem(ui.NavBar, 0, 0, 1, 2, 0, 0, true).
-		AddItem(ui.LogGroupList.container, 1, 0, 1, 1, 0, 0, true).
-		AddItem(ui.Log, 1, 1, 1, 1, 0, 0, true)
+	ui.Footer.Write([]string{"sdfasdf", "asdfadfasdfasdfasdff"})
 
 	ui.Pages.
-		AddPage(string(kindCloudwatch), grid, true, true).
+		AddPage(string(kindCloudwatch), ui.LogGroupPage, true, true).
 		AddPage(string(kindEC2), ui.EC2Page, true, false).
 		AddPage(string(kindS3), ui.S3Page, true, false).
 		AddPage(string(kindProfiles), ui.ProfileModal.container, true, true).
@@ -92,27 +115,29 @@ func (app *App) InitUi() {
 			}
 		}
 
+		if event.Rune() == 'D' {
+			ui.Pages.ShowPage(string(kindDebug))
+		}
+
 		if ui.Model.Profile == "" {
 			return event
 		}
 
 		if event.Rune() == '1' {
 			if n, _ := ui.Pages.GetFrontPage(); n != string(kindCloudwatch) {
+				ui.NavBar.SelectPage(kindCloudwatch)
 				ui.Pages.SwitchToPage(string(kindCloudwatch))
 			}
 		}
 		if event.Rune() == '2' {
 			if n, _ := ui.Pages.GetFrontPage(); n != string(kindEC2) {
+				ui.NavBar.SelectPage(kindEC2)
 				ui.EC2Page.Show()
 			}
 		}
 		if event.Rune() == '3' {
 			if n, _ := ui.Pages.GetFrontPage(); n != string(kindS3) {
-				ui.S3Page.Show()
-			}
-		}
-		if event.Rune() == '3' {
-			if n, _ := ui.Pages.GetFrontPage(); n != string(kindS3) {
+				ui.NavBar.SelectPage(kindS3)
 				ui.S3Page.Show()
 			}
 		}
@@ -152,19 +177,3 @@ const (
 	kindDebug      Pages = "Debug"
 	kindProfiles   Pages = "Profiles"
 )
-
-type DebugPage struct {
-	*tview.TextView
-	pages *tview.Pages
-}
-
-func NewDebugPage(p *tview.Pages) *DebugPage {
-	return &DebugPage{
-		TextView: tview.NewTextView(),
-		pages:    p,
-	}
-}
-
-func (p *DebugPage) Show() {
-	p.pages.SwitchToPage(string(kindDebug))
-}
