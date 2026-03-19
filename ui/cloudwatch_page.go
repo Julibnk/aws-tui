@@ -24,35 +24,25 @@ func NewLogGroupList(app *App) *LogGroupPage {
 	lg := &LogGroupPage{
 		app: app,
 	}
-	lg.content = tview.NewTextView().SetText(string(kindCloudwatch))
+	lg.content = tview.NewTextView().SetDynamicColors(true).SetText(string(kindCloudwatch))
 	lg.searchList.List = tview.NewList().ShowSecondaryText(false)
-
-	// lg.list.SetBorder(false)
 
 	lg.searchList.List.SetSelectedFunc(
 		func(i int, s1, s2 string, r rune) {
+			app.Footer.SetLoading()
 			app.LogGroup = s1
 			app.Model.TailLog()
-			lg.content.SetText(app.Model.Tail)
-			// model.SelectProfile(s1)
-			// model.SearchLogGroups()
-			// pages.HidePage(string(PageProfiles))
-
+			lg.content.SetText(tview.TranslateANSI(app.Model.Tail))
 		})
 
 	lg.searchList.InputField = tview.NewInputField()
-	sf := lg.searchList.InputField
 
+	sf := lg.searchList.InputField
 	sf.SetPlaceholder("Search ")
 	sf.SetPlaceholderStyle(tcell.Style{}.Bold(true).Foreground(app.Color.Selection_foreground).Background(app.Color.Selection_background))
 	sf.SetLabelStyle(tcell.Style{}.Bold(true).Foreground(app.Color.Color4))
 	sf.SetFieldStyle(tcell.Style{}.Bold(true).Foreground(app.Color.Color0).Background(app.Color.Color5))
-
-	// Handle Input changes for autocomplete
 	sf.SetChangedFunc(lg.Fill)
-
-	// Handle key events
-	// sf.SetInputCapture(lg.handleInputKeyEvents)
 
 	lg.searchList.Flex = tview.NewFlex().SetDirection(tview.FlexRow).
 		AddItem(sf, 2, 1, false).
@@ -80,17 +70,6 @@ func NewLogGroupList(app *App) *LogGroupPage {
 
 	return lg
 }
-
-// func (lg *LogGroupPage) handleInputKeyEvents(event *tcell.EventKey) *tcell.EventKey {
-// 	switch event.Key() {
-// 	case tcell.KeyEscape | tcell.KeyEnter:
-// 		lg.app.Ui.Application.SetFocus(lg.app.Ui.LogGroupPage.searchList.List)
-// 		return nil
-//
-// 	}
-//
-// 	return event
-// }
 
 func (lg *LogGroupPage) UpdateList() {
 	for i := 0; i < len(lg.app.Model.LogGroups); i++ {

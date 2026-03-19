@@ -1,11 +1,16 @@
 package main
 
 import (
+	"log/slog"
+
+	"github.com/julibnk/aws-tui/logger"
 	"github.com/julibnk/aws-tui/ui"
 )
 
 func main() {
-	initLogging()
+	logger.Init()
+	logger.SetFile("./tmp/log.log")
+	logger.SetLevel(slog.LevelDebug)
 
 	app := ui.NewApp()
 	app.Ui.ProfileModal.Show()

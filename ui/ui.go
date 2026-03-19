@@ -4,7 +4,6 @@ import (
 	"github.com/gdamore/tcell/v2"
 	"github.com/julibnk/aws-tui/api"
 	"github.com/rivo/tview"
-	"github.com/sirupsen/logrus"
 )
 
 const folderIcon = "\uf07b"
@@ -29,13 +28,13 @@ type Ui struct {
 }
 
 func (ui *Ui) SelectProfile(i int, s1, s2 string, r rune) {
-	logrus.Debug("select profileee")
 	ui.Model.SelectProfile(i)
 	ui.Model.SearchLogGroups()
 
 	ui.ProfileModal.List.SetItemText(i, "[green]"+s1, "")
 
 	ui.LogGroupPage.UpdateList()
+	// ticker.Stop()
 
 	// ui.NavBar.profile.SetLabel("(p) " + ui.Model.Profile)
 	ui.ProfileModal.close()
@@ -44,7 +43,7 @@ func (ui *Ui) SelectProfile(i int, s1, s2 string, r rune) {
 
 func (app *App) InitUi() {
 
-	a := tview.Theme{
+	theme := tview.Theme{
 		PrimitiveBackgroundColor:    app.Color.Background,
 		ContrastBackgroundColor:     app.Color.Foreground,
 		MoreContrastBackgroundColor: tcell.ColorGreen,
@@ -57,7 +56,7 @@ func (app *App) InitUi() {
 		InverseTextColor:            tcell.ColorWhite,
 		ContrastSecondaryTextColor:  tcell.ColorBlack,
 	}
-	tview.Styles = a
+	tview.Styles = theme
 
 	pages := tview.NewPages()
 
@@ -75,7 +74,7 @@ func (app *App) InitUi() {
 		Footer:      footer,
 		NavBar:      navBar,
 	}
-
+	//TODO: Fix struct chaining
 	ui.Model.UpdateProfiles()
 
 	ui.ProfileModal = NewProfileList(ui.Model, ui.Pages, ui.SelectProfile)
@@ -86,7 +85,7 @@ func (app *App) InitUi() {
 	ui.S3Page = NewS3Page(ui.Model, ui.Pages)
 	ui.DebugPage = NewDebugPage(ui.Pages)
 
-	ui.Footer.Write([]string{"sdfasdf", "asdfadfasdfasdfasdff"})
+	ui.Footer.Update([]string{"Search: / ", "Clear: x "}, true)
 
 	ui.Pages.
 		AddPage(string(kindCloudwatch), ui.LogGroupPage, true, true).
@@ -95,13 +94,16 @@ func (app *App) InitUi() {
 		AddPage(string(kindProfiles), ui.ProfileModal.container, true, true).
 		AddPage(string(kindDebug), ui.DebugPage, true, false)
 
-	ui.NavBar.cloudWatch.SetSelectedFunc(func() {
+		//CloudWatch
+	ui.NavBar.items[0].SetSelectedFunc(func() {
 		ui.Pages.SwitchToPage(string(kindCloudwatch))
 	})
-	ui.NavBar.ec2.SetSelectedFunc(func() {
+	//ec2
+	ui.NavBar.items[1].SetSelectedFunc(func() {
 		ui.EC2Page.Show()
 	})
-	ui.NavBar.s3.SetSelectedFunc(func() {
+	//s3
+	ui.NavBar.items[2].SetSelectedFunc(func() {
 		ui.S3Page.Show()
 	})
 
@@ -125,19 +127,19 @@ func (app *App) InitUi() {
 
 		if event.Rune() == '1' {
 			if n, _ := ui.Pages.GetFrontPage(); n != string(kindCloudwatch) {
-				ui.NavBar.SelectPage(kindCloudwatch)
+				ui.NavBar.SelectPage(0)
 				ui.Pages.SwitchToPage(string(kindCloudwatch))
 			}
 		}
 		if event.Rune() == '2' {
 			if n, _ := ui.Pages.GetFrontPage(); n != string(kindEC2) {
-				ui.NavBar.SelectPage(kindEC2)
+				ui.NavBar.SelectPage(1)
 				ui.EC2Page.Show()
 			}
 		}
 		if event.Rune() == '3' {
 			if n, _ := ui.Pages.GetFrontPage(); n != string(kindS3) {
-				ui.NavBar.SelectPage(kindS3)
+				ui.NavBar.SelectPage(2)
 				ui.S3Page.Show()
 			}
 		}

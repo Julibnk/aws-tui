@@ -2,3 +2,4 @@ bubbletea/
 test/
 *.log
 references/
+tmp/

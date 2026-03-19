@@ -2,10 +2,12 @@ package api
 
 import (
 	"bytes"
+	"encoding/json"
 	"os/exec"
 	"slices"
 	"strings"
 
+	"github.com/julibnk/aws-tui/logger"
 	"github.com/sirupsen/logrus"
 )
 
@@ -23,11 +25,18 @@ type Model struct {
 }
 
 type EC2 struct {
-	Name         string
-	InstanceId   string
-	State        string
-	InstanceType string
-	PublicIp     string
+	Name       string `json:"Name"`
+	InstanceId string `json:"InstanceId"`
+	State      struct {
+		Code int    `json:"Code"`
+		Name string `json:"Name"`
+	} `json:"State"`
+	Tags []struct {
+		Key   string `json:"Key"`
+		Value string `json:"Value"`
+	} `json:"Tags"`
+	InstanceType string `json:"InstanceType"`
+	PublicIp     string `json:"PublicIp"`
 }
 
 type S3Node struct {
@@ -98,57 +107,52 @@ func (m *Model) SearchLogGroups() {
 
 func (m *Model) TailLog() {
 
-	// aws logs tail $(aws logs describe-log-groups --profile=$AWS_PROFILE | jq -r '.[] | map(.logGroupName) | .[]' | fzf --height=10) --profile=$AWS_PROFILE --follow
-	awsCmd := exec.Command(
+	// TODO: implementar --follow
+	//Hay que leer del cmd StdoutPipe y de alguna manera (go routine + channel?)
+	//ir pipeando el stdout al AnsiWriter de tview conectado al
+	//componente del log
+	cmd := exec.Command(
 		"aws",
 		"logs",
 		"tail",
 		m.LogGroup,
+		"--color",
+		"on",
+		"--format",
+		"short",
+		// "--follow",
 		"--profile",
 		m.Profile)
 
-	pipe, _ := awsCmd.Output()
-
-	m.Tail = string(pipe)
+	pipe, err := cmd.Output()
+	if err != nil {
+		logger.Error(err.Error(), nil)
+	} else {
+		m.Tail = string(pipe)
+	}
 }
 
 func (m *Model) SearchInstanceList() {
 
-	// reservations.instances.state.code
-	// reservations.instances.state.instanceId
-	// reservations.instances.state.instanceId
-
-	// aws logs tail $(aws logs describe-log-groups --profile=$AWS_PROFILE | jq -r '.[] | map(.logGroupName) | .[]' | fzf --height=10) --profile=$AWS_PROFILE --follow
-	logrus.Debug("search instance")
-
-	awsCmd := exec.Command(
+	cmd := exec.Command(
 		"aws",
 		"ec2",
 		"describe-instances",
 		"--profile", m.Profile,
 	)
-	// jqCmd := exec.Command("jq", "-r", ".[] | map(.Reservations) | .[]")o
-
 	jqCmd := exec.Command("jq", "-r", ".Reservations | [.[] | .Instances[]]")
-	// jqCmd := exec.Command("jq")
 
 	var out bytes.Buffer
-	pipe, _ := awsCmd.StdoutPipe()
+	pipe, _ := cmd.StdoutPipe()
 	jqCmd.Stdin = pipe
 	jqCmd.Stdout = &out
 
 	// Start both
 	_ = jqCmd.Start()
-	_ = awsCmd.Run()
+	_ = cmd.Run()
 	_ = jqCmd.Wait()
 
-	// fmt.Println(out.String()) // → hello
-
-	// m.LogGroups = strings.Split(out.String(), "\n")
-	// for i := 0; i < len(m.logGroups); i++ {
-	// 	pg.AddItem(pg.logGroups[i], "", rune(0), nil)
-	// }
-
+	json.Unmarshal(out.Bytes(), &m.Ec2Instances)
 }
 
 func (m *Model) UpdateBuckets() {
