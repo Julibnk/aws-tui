@@ -25,60 +25,54 @@ type CloudWatchPage struct {
 
 func NewCloudWatchPage(app *App) *CloudWatchPage {
 
-	cloudWatchPage := &CloudWatchPage{
+	page := &CloudWatchPage{
 		app: app,
 	}
-	cloudWatchPage.LogContent = tview.NewTextView().
+	page.LogContent = tview.NewTextView().
 		SetDynamicColors(true).
 		SetText(string(kindCloudwatch))
-	cloudWatchPage.LogGroups.tree = tview.NewTreeView().SetTopLevel(1).SetPrefixes([]string{
+	page.LogGroups.tree = tview.NewTreeView().SetTopLevel(1).SetPrefixes([]string{
 		icons[CHEVRON_DOWN] + " ",
 		" ",
 	})
 
-	cloudWatchPage.LogGroups.tree.SetSelectedFunc(
+	page.LogGroups.tree.SetSelectedFunc(
 		func(node *tview.TreeNode) {
 			node.GetReference()
-			// func(i int, s1, s2 string, r rune) {
-			// app.Footer.SetLoading()
 			app.Model.TailLog(node.GetText())
-			cloudWatchPage.LogContent.SetText(tview.TranslateANSI(app.Model.Tail))
+			page.LogContent.SetText(tview.TranslateANSI(app.Model.Tail))
 		})
 
-	cloudWatchPage.LogGroups.search = components.NewSearchInput(
-		cloudWatchPage.Filter,
-		nil)
+	page.LogGroups.search = components.NewSearchInput(
+		page.Filter,
+		func(event *tcell.EventKey) *tcell.EventKey {
+			if event.Key() == tcell.KeyEscape || event.Key() == tcell.KeyEnter {
+				t := page.LogGroups.tree
+				page.app.Ui.Application.SetFocus(t)
+				t.SetCurrentNode(t.GetRoot())
+			}
+			return event
+		})
 
-	cloudWatchPage.LogGroups.Flex = tview.NewFlex().
+	page.LogGroups.Flex = tview.NewFlex().
 		SetDirection(tview.FlexRow).
-		AddItem(cloudWatchPage.LogGroups.search, 2, 1, false).
-		AddItem(cloudWatchPage.LogGroups.tree, 0, 2, true)
+		AddItem(page.LogGroups.search, 1, 1, false).
+		AddItem(page.LogGroups.tree, 0, 2, true)
 
-	cloudWatchPage.LogGroups.Flex.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
-		// listHandler := util.WithListInputCapture(lg.LogGroups.List)
-		// listHandler(event)
-
+	page.LogGroups.Flex.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
 		if event.Rune() == '/' {
-			cloudWatchPage.app.Ui.Application.SetFocus(cloudWatchPage.LogGroups.search)
-			cloudWatchPage.LogGroups.tree.SetCurrentNode(nil)
+			page.app.Ui.Application.SetFocus(page.LogGroups.search)
+			page.LogGroups.tree.SetCurrentNode(nil)
 			return nil
 		}
-
-		if event.Key() == tcell.KeyEscape || event.Key() == tcell.KeyEnter {
-			t := cloudWatchPage.LogGroups.tree
-			cloudWatchPage.app.Ui.Application.SetFocus(t)
-			t.SetCurrentNode(t.GetRoot())
-		}
-
 		return event
 	},
 	)
 
-	cloudWatchPage.Grid = tview.NewGrid().SetRows(10, 0).SetColumns(0).SetBorders(true).
-		AddItem(cloudWatchPage.LogGroups.Flex, 0, 0, 1, 1, 0, 0, true).
-		AddItem(cloudWatchPage.LogContent, 1, 0, 1, 1, 0, 0, false)
-
-	return cloudWatchPage
+	page.Grid = tview.NewGrid().SetRows(10, 0).SetColumns(0).SetBorders(true).
+		AddItem(page.LogGroups.Flex, 0, 0, 1, 1, 0, 0, true).
+		AddItem(page.LogContent, 1, 0, 1, 1, 0, 0, false)
+	return page
 }
 
 func (lg *CloudWatchPage) UpdateList() {

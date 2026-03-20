@@ -18,7 +18,6 @@ type NavBar struct {
 		base     tcell.Style
 		selected tcell.Style
 	}
-	// profile    *tview.TextView
 }
 
 var c = util.NewColors()

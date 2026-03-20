@@ -47,6 +47,8 @@ func NewSearchInput(onChange func(str string), onInputCapture func(event *tcell.
 			Background(c.Color5)).
 		SetChangedFunc(onChange)
 
-	input.SetInputCapture(onInputCapture)
+	if onInputCapture != nil {
+		input.SetInputCapture(onInputCapture)
+	}
 	return input
 }
