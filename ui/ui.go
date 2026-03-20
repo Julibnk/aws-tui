@@ -43,7 +43,6 @@ type Ui struct {
 	LogGroupPage *CloudWatchPage
 	S3Page       *S3Page
 	EC2Page      *EC2Page
-	DebugPage    *DebugPage
 }
 
 func (ui *Ui) SelectProfile(i int, s1, s2 string, r rune) {
@@ -103,7 +102,6 @@ func (app *App) InitUi() {
 	ui.LogGroupPage = NewCloudWatchPage(app)
 	ui.EC2Page = NewEc2Page(ui.Model, ui.Pages)
 	ui.S3Page = NewS3Page(ui.Model, ui.Pages)
-	ui.DebugPage = NewDebugPage(ui.Pages)
 
 	ui.Footer.Update([]string{"Search: / ", "Clear: x "}, true)
 
@@ -111,10 +109,9 @@ func (app *App) InitUi() {
 		AddPage(string(kindCloudwatch), ui.LogGroupPage, true, true).
 		AddPage(string(kindEC2), ui.EC2Page, true, false).
 		AddPage(string(kindS3), ui.S3Page, true, false).
-		AddPage(string(kindProfiles), ui.ProfileModal.container, true, true).
-		AddPage(string(kindDebug), ui.DebugPage, true, false)
+		AddPage(string(kindProfiles), ui.ProfileModal.container, true, true)
 
-		//CloudWatch
+	//CloudWatch
 	ui.NavBar.items[0].SetSelectedFunc(func() {
 		ui.Pages.SwitchToPage(string(kindCloudwatch))
 	})
@@ -135,10 +132,6 @@ func (app *App) InitUi() {
 				ui.Pages.ShowPage(string(kindProfiles))
 				ui.ProfileModal.Show()
 			}
-		}
-
-		if event.Rune() == 'D' {
-			ui.Pages.ShowPage(string(kindDebug))
 		}
 
 		if ui.Model.Profile == "" {
@@ -174,6 +167,5 @@ const (
 	kindCloudwatch Pages = "CloudWatch"
 	kindEC2        Pages = "EC2"
 	kindS3         Pages = "S3"
-	kindDebug      Pages = "Debug"
 	kindProfiles   Pages = "Profiles"
 )
