@@ -3,12 +3,31 @@ package ui
 import (
 	"github.com/gdamore/tcell/v2"
 	"github.com/julibnk/aws-tui/api"
+	"github.com/julibnk/aws-tui/util"
 	"github.com/rivo/tview"
 )
 
-const folderIcon = "\uf07b"
-const fileIcon = "\uf15b"
-const s3BucketIcon = "\U000f0e0f"
+type Icon int
+
+const (
+	FOLDER Icon = iota
+	FILE
+	S3_BUCKET
+	CHEVRON_DOWN
+	CHEVRON_LEFT
+	CHEVRON_RIGHT
+	CHEVRON_UP
+)
+
+var icons = map[Icon]string{
+	FOLDER:        "\uf07b",
+	FILE:          "\uf15b",
+	S3_BUCKET:     "\U000f0e0f",
+	CHEVRON_DOWN:  "\U000f0140",
+	CHEVRON_LEFT:  "\U000f0141",
+	CHEVRON_RIGHT: "\U000f0142",
+	CHEVRON_UP:    "\U000f0143",
+}
 
 type Ui struct {
 	*tview.Application
@@ -21,7 +40,7 @@ type Ui struct {
 	ProfileModal *ProfileList
 
 	//Pages
-	LogGroupPage *LogGroupPage
+	LogGroupPage *CloudWatchPage
 	S3Page       *S3Page
 	EC2Page      *EC2Page
 	DebugPage    *DebugPage
@@ -43,14 +62,15 @@ func (ui *Ui) SelectProfile(i int, s1, s2 string, r rune) {
 
 func (app *App) InitUi() {
 
+	c := util.NewColors()
 	theme := tview.Theme{
-		PrimitiveBackgroundColor:    app.Color.Background,
-		ContrastBackgroundColor:     app.Color.Foreground,
+		PrimitiveBackgroundColor:    c.Background,
+		ContrastBackgroundColor:     c.Foreground,
 		MoreContrastBackgroundColor: tcell.ColorGreen,
 		BorderColor:                 tcell.ColorWhite,
 		TitleColor:                  tcell.ColorWhite,
 		GraphicsColor:               tcell.ColorGray,
-		PrimaryTextColor:            app.Color.Foreground,
+		PrimaryTextColor:            c.Foreground,
 		SecondaryTextColor:          tcell.ColorYellow,
 		TertiaryTextColor:           tcell.ColorGreen,
 		InverseTextColor:            tcell.ColorWhite,
@@ -80,7 +100,7 @@ func (app *App) InitUi() {
 	ui.ProfileModal = NewProfileList(ui.Model, ui.Pages, ui.SelectProfile)
 
 	// Init pages
-	ui.LogGroupPage = NewLogGroupList(app)
+	ui.LogGroupPage = NewCloudWatchPage(app)
 	ui.EC2Page = NewEc2Page(ui.Model, ui.Pages)
 	ui.S3Page = NewS3Page(ui.Model, ui.Pages)
 	ui.DebugPage = NewDebugPage(ui.Pages)
@@ -146,28 +166,6 @@ func (app *App) InitUi() {
 		return event
 	})
 	app.Ui = &ui
-}
-
-func NewModal(p tview.Primitive, width, height int, closeFn func()) tview.Primitive {
-	m := tview.NewFlex().
-		AddItem(nil, 0, 1, false).
-		AddItem(tview.NewFlex().SetDirection(tview.FlexRow).
-			AddItem(nil, 0, 1, false).
-			AddItem(p, height, 1, true).
-			AddItem(nil, 0, 1, false), width, 1, true).
-		AddItem(nil, 0, 1, false)
-
-	// handle ESC key close modal
-	m.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
-		switch event.Key() {
-		case tcell.KeyESC:
-			closeFn()
-		case tcell.KeyCtrlZ:
-			closeFn()
-		}
-		return event
-	})
-	return m
 }
 
 type Pages string

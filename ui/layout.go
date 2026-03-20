@@ -6,6 +6,7 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/julibnk/aws-tui/logger"
+	"github.com/julibnk/aws-tui/util"
 	"github.com/navidys/tvxwidgets"
 	"github.com/rivo/tview"
 )
@@ -20,6 +21,7 @@ type NavBar struct {
 	// profile    *tview.TextView
 }
 
+var c = util.NewColors()
 var ITEM_LBL = []string{
 	"CloudWatch (%d)",
 	"EC2 (%d)",
@@ -32,7 +34,7 @@ var ITEM_LBL = []string{
 
 func NewNavBar(app *App) *NavBar {
 	f := tview.NewFlex()
-	f.SetBackgroundColor(app.Color.Selection_background)
+	f.SetBackgroundColor(c.Selection_background)
 
 	nv := &NavBar{
 		Flex:  f,
@@ -41,8 +43,8 @@ func NewNavBar(app *App) *NavBar {
 			base     tcell.Style
 			selected tcell.Style
 		}{
-			base:     tcell.StyleDefault.Background(app.Color.Selection_background).Foreground(app.Color.Foreground),
-			selected: tcell.StyleDefault.Background(app.Color.Selection_foreground).Foreground(app.Color.Color0),
+			base:     tcell.StyleDefault.Background(c.Selection_background).Foreground(c.Foreground),
+			selected: tcell.StyleDefault.Background(c.Selection_foreground).Foreground(c.Color0),
 		},
 	}
 
@@ -85,14 +87,14 @@ type Footer struct {
 
 func NewFooter(app *App) *Footer {
 	f := tview.NewFlex()
-	f.SetBackgroundColor(app.Color.Color3)
+	f.SetBackgroundColor(c.Color3)
 	return &Footer{
 		app:       app,
 		Flex:      f,
 		spinner:   tvxwidgets.NewSpinner().SetStyle(3),
 		h_items:   []string{},
 		load_msg:  "loading",
-		style:     tcell.Style{}.Background(app.Color.Color6).Foreground(app.Color.Color0),
+		style:     tcell.Style{}.Background(c.Color6).Foreground(c.Color0),
 		toast_msg: "errorrrr",
 	}
 
@@ -124,7 +126,6 @@ func (f *Footer) SetLoading() {
 
 func (f *Footer) Update(lbl []string, loading bool) {
 
-	// f.Flex.Clear()
 	f.Flex.AddItem(f.spinner, 2, 0, false)
 	f.Flex.AddItem(tview.NewTextView().SetText("loading"), 9, 0, false)
 	for _, s := range lbl {
@@ -134,7 +135,7 @@ func (f *Footer) Update(lbl []string, loading bool) {
 		f.Flex.AddItem(tview.NewTextView().SetText(" | ").SetTextStyle(f.style), 3, 0, false)
 	}
 
-	style := tcell.Style{}.Background(f.app.Color.Color1).Foreground(f.app.Color.Color0)
+	style := tcell.Style{}.Background(c.Color1).Foreground(c.Color0)
 	f.Flex.AddItem(tview.NewTextView().SetTextStyle(f.style), 0, 3, false)
 	f.Flex.AddItem(tview.NewTextView().SetTextStyle(style).SetText("Error"), 0, 1, false)
 

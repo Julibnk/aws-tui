@@ -2,6 +2,7 @@ package ui
 
 import (
 	"github.com/julibnk/aws-tui/api"
+	"github.com/julibnk/aws-tui/ui/components"
 	"github.com/julibnk/aws-tui/util"
 	"github.com/rivo/tview"
 )
@@ -26,7 +27,7 @@ func NewProfileList(m *api.Model, p *tview.Pages, handler func(i int, s1, s2 str
 		List:  list,
 		pages: p,
 	}
-	pl.container = NewModal(pl.List, 50, 20, pl.close)
+	pl.container = components.NewModal(pl.List, 50, 20, pl.close)
 	return pl
 }
 

@@ -107,12 +107,12 @@ func (p *S3Page) Show() {
 }
 func getFileText(n *api.S3Node) string {
 	if n.Path == "s3://" {
-		return s3BucketIcon + " " + n.Name
+		return icons[S3_BUCKET] + " " + n.Name
 	}
 	if n.IsFile {
-		return fileIcon + " " + n.Name
+		return icons[FILE] + " " + n.Name
 	}
-	return folderIcon + " " + n.Name
+	return icons[FOLDER] + " " + n.Name
 }
 
 func (p *S3Page) refresh() {

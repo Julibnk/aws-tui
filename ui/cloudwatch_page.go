@@ -1,89 +1,113 @@
 package ui
 
 import (
+	// "strings"
+
 	"strings"
 
 	"github.com/gdamore/tcell/v2"
-	"github.com/julibnk/aws-tui/util"
+	"github.com/julibnk/aws-tui/ui/components"
+	// "github.com/julibnk/aws-tui/logger"
+	// "github.com/julibnk/aws-tui/util"
 	"github.com/rivo/tview"
 )
 
-type LogGroupPage struct {
+type CloudWatchPage struct {
 	*tview.Grid
-	searchList struct {
+	LogGroups struct {
 		*tview.Flex
-		*tview.List
-		*tview.InputField
+		tree   *tview.TreeView
+		search *tview.InputField
 	}
-	content *tview.TextView
-	app     *App
+	LogContent *tview.TextView
+	app        *App
 }
 
-func NewLogGroupList(app *App) *LogGroupPage {
+func NewCloudWatchPage(app *App) *CloudWatchPage {
 
-	lg := &LogGroupPage{
+	cloudWatchPage := &CloudWatchPage{
 		app: app,
 	}
-	lg.content = tview.NewTextView().SetDynamicColors(true).SetText(string(kindCloudwatch))
-	lg.searchList.List = tview.NewList().ShowSecondaryText(false)
+	cloudWatchPage.LogContent = tview.NewTextView().
+		SetDynamicColors(true).
+		SetText(string(kindCloudwatch))
+	cloudWatchPage.LogGroups.tree = tview.NewTreeView().SetTopLevel(1).SetPrefixes([]string{
+		icons[CHEVRON_DOWN] + " ",
+		" ",
+	})
 
-	lg.searchList.List.SetSelectedFunc(
-		func(i int, s1, s2 string, r rune) {
-			app.Footer.SetLoading()
-			app.LogGroup = s1
-			app.Model.TailLog()
-			lg.content.SetText(tview.TranslateANSI(app.Model.Tail))
+	cloudWatchPage.LogGroups.tree.SetSelectedFunc(
+		func(node *tview.TreeNode) {
+			node.GetReference()
+			// func(i int, s1, s2 string, r rune) {
+			// app.Footer.SetLoading()
+			app.Model.TailLog(node.GetText())
+			cloudWatchPage.LogContent.SetText(tview.TranslateANSI(app.Model.Tail))
 		})
 
-	lg.searchList.InputField = tview.NewInputField()
+	cloudWatchPage.LogGroups.search = components.NewSearchInput(
+		cloudWatchPage.Filter,
+		nil)
 
-	sf := lg.searchList.InputField
-	sf.SetPlaceholder("Search ")
-	sf.SetPlaceholderStyle(tcell.Style{}.Bold(true).Foreground(app.Color.Selection_foreground).Background(app.Color.Selection_background))
-	sf.SetLabelStyle(tcell.Style{}.Bold(true).Foreground(app.Color.Color4))
-	sf.SetFieldStyle(tcell.Style{}.Bold(true).Foreground(app.Color.Color0).Background(app.Color.Color5))
-	sf.SetChangedFunc(lg.Fill)
+	cloudWatchPage.LogGroups.Flex = tview.NewFlex().
+		SetDirection(tview.FlexRow).
+		AddItem(cloudWatchPage.LogGroups.search, 2, 1, false).
+		AddItem(cloudWatchPage.LogGroups.tree, 0, 2, true)
 
-	lg.searchList.Flex = tview.NewFlex().SetDirection(tview.FlexRow).
-		AddItem(sf, 2, 1, false).
-		AddItem(lg.searchList.List, 0, 2, true)
-
-	lg.searchList.Flex.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
-		listHandler := util.WithListInputCapture(lg.searchList.List)
-		listHandler(event)
+	cloudWatchPage.LogGroups.Flex.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
+		// listHandler := util.WithListInputCapture(lg.LogGroups.List)
+		// listHandler(event)
 
 		if event.Rune() == '/' {
-			lg.app.Ui.Application.SetFocus(lg.searchList.InputField)
+			cloudWatchPage.app.Ui.Application.SetFocus(cloudWatchPage.LogGroups.search)
+			cloudWatchPage.LogGroups.tree.SetCurrentNode(nil)
 			return nil
 		}
 
 		if event.Key() == tcell.KeyEscape || event.Key() == tcell.KeyEnter {
-			lg.app.Ui.Application.SetFocus(lg.searchList.List)
+			t := cloudWatchPage.LogGroups.tree
+			cloudWatchPage.app.Ui.Application.SetFocus(t)
+			t.SetCurrentNode(t.GetRoot())
 		}
 
 		return event
 	},
 	)
-	lg.Grid = tview.NewGrid().SetRows(0).SetColumns(40, 0).SetBorders(true).
-		AddItem(lg.searchList.Flex, 0, 0, 1, 1, 0, 0, true).
-		AddItem(lg.content, 0, 1, 1, 1, 0, 0, false)
 
-	return lg
+	cloudWatchPage.Grid = tview.NewGrid().SetRows(10, 0).SetColumns(0).SetBorders(true).
+		AddItem(cloudWatchPage.LogGroups.Flex, 0, 0, 1, 1, 0, 0, true).
+		AddItem(cloudWatchPage.LogContent, 1, 0, 1, 1, 0, 0, false)
+
+	return cloudWatchPage
 }
 
-func (lg *LogGroupPage) UpdateList() {
-	for i := 0; i < len(lg.app.Model.LogGroups); i++ {
-		lg.searchList.List.AddItem(lg.app.Model.LogGroups[i], "", rune(0), nil)
+func (lg *CloudWatchPage) UpdateList() {
+	root := tview.NewTreeNode("root")
+	for _, logGroup := range lg.app.Model.LogGroups {
+
+		parent := tview.NewTreeNode(logGroup.Name).SetSelectable(true).SetExpanded(false)
+		root.AddChild(parent)
+		for _, child := range logGroup.LogStreams {
+			parent.AddChild(tview.NewTreeNode(child).SetSelectable(true))
+		}
 	}
+	lg.LogGroups.tree.SetRoot(root).SetCurrentNode(root)
 }
 
-func (lg *LogGroupPage) Fill(t string) {
+func (lg *CloudWatchPage) Filter(str string) {
 
-	lg.searchList.List.Clear()
-	for i := 0; i < len(lg.app.Model.LogGroups); i++ {
-		s := lg.app.Model.LogGroups[i]
-		if len(s) == 0 || strings.Contains(s, t) {
-			lg.searchList.List.AddItem(s, "", rune(0), nil)
+	root := lg.LogGroups.tree.GetRoot()
+	root.ClearChildren()
+
+	for _, logGroup := range lg.app.Model.LogGroups {
+		if len(str) != 0 &&
+			!strings.Contains(strings.ToLower(logGroup.Name), strings.ToLower(str)) {
+			continue
+		}
+		parent := tview.NewTreeNode(logGroup.Name).SetSelectable(true).SetExpanded(false)
+		root.AddChild(parent)
+		for _, child := range logGroup.LogStreams {
+			parent.AddChild(tview.NewTreeNode(child).SetSelectable(true))
 		}
 	}
 }
