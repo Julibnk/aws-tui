@@ -7,7 +7,7 @@ import (
 	"github.com/rivo/tview"
 )
 
-func NewS3Page(m *api.Model, p *tview.Pages) *S3Page {
+func NewS3Page(app *App) *S3Page {
 
 	parentList := tview.NewList().ShowSecondaryText(false)
 	parentList.SetInputCapture(util.WithListInputCapture(parentList)).SetBorder(true)
@@ -19,8 +19,7 @@ func NewS3Page(m *api.Model, p *tview.Pages) *S3Page {
 	pathText := tview.NewTextView()
 
 	return &S3Page{
-		model:       m,
-		pages:       p,
+		app:         app,
 		parentList:  parentList,
 		list:        list,
 		previewList: previewList,
@@ -35,30 +34,30 @@ func NewS3Page(m *api.Model, p *tview.Pages) *S3Page {
 
 type S3Page struct {
 	*tview.Grid
+	app          *App
 	parentList   *tview.List
 	list         *tview.List
 	previewList  *tview.List
 	pathText     *tview.TextView
 	selectedNode *api.S3Node
-	model        *api.Model
-	pages        *tview.Pages
 }
 
 func (p *S3Page) Show() {
-	p.pages.SwitchToPage(string(kindS3))
-	p.model.UpdateBuckets()
+	model := p.app.model
+	apiClient := p.app.apiClient
+	p.app.Pages.SwitchToPage(string(kindS3))
+	apiClient.UpdateBuckets(model.Profile)
 	p.pathText.SetText("Select a bucket:")
 
-	for _, c := range p.model.RootNode.Children {
+	for _, c := range model.RootNode.Children {
 		p.list.AddItem(getFileText(c), "", rune(0), nil)
 	}
 
 	p.list.SetSelectedFunc(func(i int, main string, _ string, r rune) {
-
-		if p.model.BucketNode == nil {
-			p.model.Bucket = p.model.RootNode.Children[i].Name
-			p.model.LsBucket()
-			p.selectedNode = p.model.BucketNode
+		if model.BucketNode == nil {
+			model.Bucket = model.RootNode.Children[i].Name
+			apiClient.LsBucket(model.Profile)
+			p.selectedNode = model.BucketNode
 			p.refresh()
 		} else {
 			p.selectedNode = p.selectedNode.Children[i]
@@ -68,7 +67,7 @@ func (p *S3Page) Show() {
 	})
 
 	p.list.SetChangedFunc(func(i int, main string, _ string, r rune) {
-		if p.model.BucketNode != nil {
+		if model.BucketNode != nil {
 			p.selectedNode.SelectedIdx = i
 			// p.refresh()
 			p.previewList.Clear()
@@ -86,8 +85,8 @@ func (p *S3Page) Show() {
 			}
 
 			if p.selectedNode.Children[p.list.GetCurrentItem()].Path == "s3://" {
-				p.model.Bucket = p.selectedNode.Children[p.list.GetCurrentItem()].Name
-				p.model.LsBucket()
+				model.Bucket = p.selectedNode.Children[p.list.GetCurrentItem()].Name
+				apiClient.LsBucket(model.Profile)
 			}
 			p.selectedNode = p.selectedNode.Children[p.list.GetCurrentItem()]
 			p.refresh()
@@ -103,8 +102,8 @@ func (p *S3Page) Show() {
 
 		return event
 	})
-
 }
+
 func getFileText(n *api.S3Node) string {
 	if n.Path == "s3://" {
 		return icons[S3_BUCKET] + " " + n.Name
@@ -116,12 +115,6 @@ func getFileText(n *api.S3Node) string {
 }
 
 func (p *S3Page) refresh() {
-	// logrus.Warn("              ")
-	// logrus.Warn("Start refresh")
-	// logrus.Warn("selectedNode: ", p.selectedNode)
-	// logrus.Warn("parent: ", p.selectedNode.Parent)
-	// logrus.Warn("Children: ", p.selectedNode.Children[p.selectedNode.SelectedIdx])
-
 	p.pathText.SetText(p.selectedNode.Path + p.selectedNode.Name)
 
 	p.parentList.Clear()
@@ -130,7 +123,6 @@ func (p *S3Page) refresh() {
 			p.parentList.AddItem(getFileText(c), "", rune(0), nil)
 		}
 		p.parentList.SetCurrentItem(p.selectedNode.Parent.SelectedIdx)
-		// logrus.Warn("parent list indx: ", p.selectedNode.Parent.SelectedIdx)
 	}
 
 	p.list.Clear()
@@ -138,14 +130,12 @@ func (p *S3Page) refresh() {
 		p.list.AddItem(getFileText(c), "", rune(0), nil)
 	}
 
-	// logrus.Warn("sel node indx: ", p.selectedNode.SelectedIdx)
 	p.list.SetCurrentItem(p.selectedNode.SelectedIdx)
 
 	p.previewList.Clear()
 	for _, c := range p.selectedNode.Children[p.selectedNode.SelectedIdx].Children {
 		p.previewList.AddItem(getFileText(c), "", rune(0), nil)
 	}
-	// logrus.Warn("preview list indx: ", p.selectedNode.Children[p.selectedNode.SelectedIdx].SelectedIdx)
 	p.previewList.SetCurrentItem(p.selectedNode.Children[p.selectedNode.SelectedIdx].SelectedIdx)
 
 }

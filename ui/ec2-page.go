@@ -2,28 +2,27 @@ package ui
 
 import (
 	"github.com/gdamore/tcell/v2"
-	"github.com/julibnk/aws-tui/api"
 	"github.com/julibnk/aws-tui/util"
-
-	// "github.com/julibnk/aws-tui/logger"
 	"github.com/rivo/tview"
 )
 
 type EC2Page struct {
 	*tview.Grid
-	list      *tview.List
-	model     *api.Model
-	pages     *tview.Pages
+
+	app  *App
+	list *tview.List
+
 	table     *tview.Table
 	instances []string
 }
 
-func NewEc2Page(model *api.Model, pages *tview.Pages) *EC2Page {
+func NewEc2Page(
+	app *App,
+) *EC2Page {
 	table := tview.NewTable().SetFixed(1, 1)
 
 	return &EC2Page{
-		model: model,
-		pages: pages,
+		app:   app,
 		table: table,
 		Grid: tview.NewGrid().SetRows(0, 3).SetColumns(0).SetBorders(true).
 			AddItem(table, 0, 0, 1, 3, 0, 0, false).
@@ -32,18 +31,22 @@ func NewEc2Page(model *api.Model, pages *tview.Pages) *EC2Page {
 }
 
 func (p *EC2Page) Show() {
-	p.pages.SwitchToPage(string(kindEC2))
+	p.app.Pages.SwitchToPage(string(kindEC2))
 	p.ShowInstances()
 }
 
 func (p *EC2Page) ShowInstances() {
+
+	model := p.app.model
+	apiClient := p.app.apiClient
+
 	HEADERS := []string{
 		"InstanceId",
 		"Name",
 		"InstanceType",
 		"State",
 	}
-	p.model.SearchInstanceList()
+	apiClient.SearchInstanceList(model.Profile)
 	// row, col := len(p.model.Ec2Instances), 1
 
 	// a := map[string]any{
@@ -55,7 +58,7 @@ func (p *EC2Page) ShowInstances() {
 	thStyle := tcell.Style{}.Foreground(c.Color5)
 	statStyle := tcell.Style{}.Foreground(c.Color2)
 
-	for i, ec2 := range p.model.Ec2Instances {
+	for i, ec2 := range model.Ec2Instances {
 		if i == 0 {
 			for headerIdx, HEADER := range HEADERS {
 				p.table.SetCell(0, headerIdx,

@@ -29,11 +29,14 @@ var icons = map[Icon]string{
 	CHEVRON_UP:    "\U000f0143",
 }
 
-type Ui struct {
+type App struct {
 	*tview.Application
 	*tview.Grid
 	*tview.Pages
-	*api.Model
+	// *api.Model
+
+	model     *api.Model
+	apiClient *api.Client
 
 	NavBar       *NavBar
 	Footer       *Footer
@@ -45,21 +48,28 @@ type Ui struct {
 	EC2Page      *EC2Page
 }
 
-func (ui *Ui) SelectProfile(i int, s1, s2 string, r rune) {
-	ui.Model.SelectProfile(i)
-	ui.Model.SearchLogGroups()
+// TODO: check select profile
+func (app *App) SelectProfile(i int, s1, s2 string, r rune) {
+	//TODO: Fix app circular dependency
+	//and select profile
+	app.model.SelectProfile(i)
+	app.apiClient.SearchLogGroups(app.model.Profile)
 
-	ui.ProfileModal.List.SetItemText(i, "[green]"+s1, "")
+	app.ProfileModal.List.SetItemText(i, "[green]"+s1, "")
 
-	ui.LogGroupPage.UpdateList()
+	app.LogGroupPage.UpdateList()
 	// ticker.Stop()
 
-	// ui.NavBar.profile.SetLabel("(p) " + ui.Model.Profile)
-	ui.ProfileModal.close()
-	ui.Application.SetFocus(ui.LogGroupPage)
+	// app.NavBar.profile.SetLabel("(p) " + app.Model.Profile)
+	app.ProfileModal.close()
+	app.Application.SetFocus(app.LogGroupPage)
 }
 
-func (app *App) InitUi() {
+func NewApp() *App {
+
+	model := api.NewModel()
+	client := api.NewApiClient(model)
+	app := &App{}
 
 	c := util.NewColors()
 	theme := tview.Theme{
@@ -77,88 +87,82 @@ func (app *App) InitUi() {
 	}
 	tview.Styles = theme
 
-	pages := tview.NewPages()
+	app.Pages = tview.NewPages()
 
-	navBar := NewNavBar(app)
-	footer := NewFooter(app)
-
-	ui := Ui{
-		Grid: tview.NewGrid().SetColumns(0).SetRows(1, 0, 1).SetBorders(false).
-			AddItem(navBar, 0, 0, 1, 1, 0, 0, false).
-			AddItem(pages, 1, 0, 1, 1, 0, 0, true).
-			AddItem(footer, 2, 0, 1, 1, 0, 0, true),
-		Model:       &api.Model{},
-		Application: tview.NewApplication(),
-		Pages:       pages,
-		Footer:      footer,
-		NavBar:      navBar,
-	}
-	//TODO: Fix struct chaining
-	ui.Model.UpdateProfiles()
-
-	ui.ProfileModal = NewProfileList(ui.Model, ui.Pages, ui.SelectProfile)
+	app.model = model
+	app.apiClient = client
+	app.NavBar = NewNavBar(app)
+	app.Footer = NewFooter(app)
+	app.Grid = tview.NewGrid().SetColumns(0).SetRows(1, 0, 1).SetBorders(false).
+		AddItem(app.NavBar, 0, 0, 1, 1, 0, 0, false).
+		AddItem(app.Pages, 1, 0, 1, 1, 0, 0, true).
+		AddItem(app.Footer, 2, 0, 1, 1, 0, 0, true)
+		// Model:       &api.Model{},
+	app.Application = tview.NewApplication()
+	app.apiClient.GetProfiles()
 
 	// Init pages
-	ui.LogGroupPage = NewCloudWatchPage(app)
-	ui.EC2Page = NewEc2Page(ui.Model, ui.Pages)
-	ui.S3Page = NewS3Page(ui.Model, ui.Pages)
+	app.ProfileModal = NewProfileList(app)
+	app.LogGroupPage = NewCloudWatchPage(app)
+	app.EC2Page = NewEc2Page(app)
+	app.S3Page = NewS3Page(app)
 
-	ui.Footer.Update([]string{"Search: / ", "Clear: x "}, true)
+	app.Footer.Update([]string{"Search: / ", "Clear: x "}, true)
 
-	ui.Pages.
-		AddPage(string(kindCloudwatch), ui.LogGroupPage, true, true).
-		AddPage(string(kindEC2), ui.EC2Page, true, false).
-		AddPage(string(kindS3), ui.S3Page, true, false).
-		AddPage(string(kindProfiles), ui.ProfileModal.container, true, true)
+	app.Pages.
+		AddPage(string(kindCloudwatch), app.LogGroupPage, true, true).
+		AddPage(string(kindEC2), app.EC2Page, true, false).
+		AddPage(string(kindS3), app.S3Page, true, false).
+		AddPage(string(kindProfiles), app.ProfileModal.container, true, true)
 
 	//CloudWatch
-	ui.NavBar.items[0].SetSelectedFunc(func() {
-		ui.Pages.SwitchToPage(string(kindCloudwatch))
+	app.NavBar.items[0].SetSelectedFunc(func() {
+		app.Pages.SwitchToPage(string(kindCloudwatch))
 	})
 	//ec2
-	ui.NavBar.items[1].SetSelectedFunc(func() {
-		ui.EC2Page.Show()
+	app.NavBar.items[1].SetSelectedFunc(func() {
+		app.EC2Page.Show()
 	})
 	//s3
-	ui.NavBar.items[2].SetSelectedFunc(func() {
-		ui.S3Page.Show()
+	app.NavBar.items[2].SetSelectedFunc(func() {
+		app.S3Page.Show()
 	})
 
-	ui.Application.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
-		if event.Rune() == 'p' {
-			if n, _ := ui.Pages.GetFrontPage(); n == string(kindProfiles) {
-				ui.Pages.HidePage(string(kindProfiles))
-			} else {
-				ui.Pages.ShowPage(string(kindProfiles))
-				ui.ProfileModal.Show()
-			}
-		}
+	app.Application.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
+		// if event.Rune() == 'p' {
+		// 	if n, _ := app.Pages.GetFrontPage(); n == string(kindProfiles) {
+		// 		app.Pages.HidePage(string(kindProfiles))
+		// 	} else {
+		// 		app.Pages.ShowPage(string(kindProfiles))
+		// 		app.ProfileModal.Show()
+		// 	}
+		// }
 
-		if ui.Model.Profile == "" {
+		if app.model.Profile == "" {
 			return event
 		}
 
 		if event.Rune() == '1' {
-			if n, _ := ui.Pages.GetFrontPage(); n != string(kindCloudwatch) {
-				ui.NavBar.SelectPage(0)
-				ui.Pages.SwitchToPage(string(kindCloudwatch))
+			if n, _ := app.Pages.GetFrontPage(); n != string(kindCloudwatch) {
+				app.NavBar.SelectPage(0)
+				app.Pages.SwitchToPage(string(kindCloudwatch))
 			}
 		}
 		if event.Rune() == '2' {
-			if n, _ := ui.Pages.GetFrontPage(); n != string(kindEC2) {
-				ui.NavBar.SelectPage(1)
-				ui.EC2Page.Show()
+			if n, _ := app.Pages.GetFrontPage(); n != string(kindEC2) {
+				app.NavBar.SelectPage(1)
+				app.EC2Page.Show()
 			}
 		}
 		if event.Rune() == '3' {
-			if n, _ := ui.Pages.GetFrontPage(); n != string(kindS3) {
-				ui.NavBar.SelectPage(2)
-				ui.S3Page.Show()
+			if n, _ := app.Pages.GetFrontPage(); n != string(kindS3) {
+				app.NavBar.SelectPage(2)
+				app.S3Page.Show()
 			}
 		}
 		return event
 	})
-	app.Ui = &ui
+	return app
 }
 
 type Pages string

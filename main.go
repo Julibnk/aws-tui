@@ -8,14 +8,12 @@ import (
 )
 
 func main() {
-	logger.Init()
-	logger.SetFile("./tmp/log.log")
-	logger.SetLevel(slog.LevelDebug)
+	logger.Init("./tmp/log.log", slog.LevelDebug)
 
 	app := ui.NewApp()
-	app.Ui.ProfileModal.Show()
+	app.ProfileModal.Show()
 
-	if err := app.Ui.Application.SetRoot(app.Ui.Grid, true).EnableMouse(true).SetFocus(app.Ui.Grid).Run(); err != nil {
+	if err := app.Application.SetRoot(app.Grid, true).EnableMouse(true).SetFocus(app.Grid).Run(); err != nil {
 		panic(err)
 	}
 }
