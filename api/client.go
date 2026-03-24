@@ -3,9 +3,9 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"os/exec"
-	"slices"
 	"strings"
 )
 
@@ -19,83 +19,129 @@ func NewApiClient(m *Model) *Client {
 	}
 }
 
-func (c *Client) GetProfiles() (*[]string, error) {
+func (c *Client) GetProfiles() (*[]Profile, error) {
 
-	output, err := exec.Command(
+	var stdout []byte
+	var err error
+
+	cmd := exec.Command(
 		"aws",
 		"configure",
 		"list-profiles",
-	).CombinedOutput()
-
-	if err != nil {
-		panic(err)
-		return nil, err
+	)
+	if stdout, err = cmd.CombinedOutput(); err != nil {
+		slog.Error(err.Error())
+		return nil, errors.New("Couldn't retrieve aws profiles")
 	}
 
-	c.model.Profiles = strings.Split(string(output), "\n")
-	c.model.Profiles = slices.Delete(c.model.Profiles, len(c.model.Profiles)-1, len(c.model.Profiles))
+	for _, name := range strings.Split(string(stdout), "\n") {
+		if name == "" {
+			continue
+		}
+		prof := Profile{
+			Name: name,
+		}
+		c.model.Profiles = append(c.model.Profiles, prof)
+	}
+
 	return &c.model.Profiles, nil
 }
 
-func (c *Client) DescribeLogGroups(profile string) *LogGroups {
+// AwsSso veryfies if there is a valid sso session, if not it will try to
+// create it
+func (c *Client) AwsSso(profile string) error {
 
-	awsCmd := exec.Command(
+	// First we check if there is a valid token
+	_, err := exec.Command(
 		"aws",
-		"logs",
-		"describe-log-groups",
+		"sts",
+		"get-caller-identity",
+		"--profile", profile,
+	).CombinedOutput()
+
+	if err == nil {
+		return nil
+	}
+
+	cmd := exec.Command(
+		"aws",
+		"sso",
+		"login",
 		"--profile", profile,
 	)
 
-	jqCmd := exec.Command("jq", "-r", ".[] | map(.logGroupName) | .[]")
-
-	var out bytes.Buffer
-	pipe, _ := awsCmd.StdoutPipe()
-	jqCmd.Stdin = pipe
-	jqCmd.Stdout = &out
-
-	// Start both
-	_ = jqCmd.Start()
-	_ = awsCmd.Run()
-	_ = jqCmd.Wait()
-
-	//TODO: Handle error
-	// fmt.Println(out.String()) // → hello
-
-	logGroups := strings.Split(out.String(), "\n")
-	for _, logGroup := range logGroups {
-		c.model.LogGroups[logGroup] = nil
-
+	if err := cmd.Start(); err != nil {
+		slog.Error(err.Error())
+		return errors.New("coudn't log in with sso")
 	}
-	return &c.model.LogGroups
+
+	if err := cmd.Wait(); err != nil {
+		slog.Error(err.Error())
+		return errors.New("coudn't log in with sso")
+	}
+
+	return nil
+}
+
+func (c *Client) DescribeLogGroups(profile string) (*[]LogGroup, error) {
+
+	var lg []LogGroup
+	var stdout []byte
+	var err error
+
+	cmd := exec.Command(
+		"aws",
+		"logs",
+		"describe-log-groups",
+		"--query", "logGroups[*]",
+		"--profile", profile,
+	)
+
+	if stdout, err = cmd.CombinedOutput(); err != nil {
+		slog.Error(err.Error())
+		return nil, errors.New(" retrieving log groups")
+	}
+
+	if err = json.Unmarshal(stdout, &lg); err != nil {
+		slog.Error(err.Error())
+		return nil, err
+	}
+
+	for _, x := range lg {
+		c.model.LogGroups = append(c.model.LogGroups, x)
+	}
+	return &c.model.LogGroups, nil
 
 }
 
-func (c *Client) DescribeLogStreams(profile string, logGroup string) (*LogGroups, error) {
-	var logStreams *[]LogStream
+func (c *Client) DescribeLogStreams(profile string, logGroup *LogGroup) error {
+	var logStreams []LogStream
+	var stdout []byte
+	var err error
 
 	cmd := exec.Command(
 		"aws",
 		"logs",
 		"describe-log-streams",
-		"--log-group-name", logGroup,
+		"--log-group-name", logGroup.LogGroupName,
 		"--profile", profile,
+		"--query", "logStreams[*]",
 		"--order-by", "LastEventTime",
 		"--descending",
 	)
-	stdout, err := cmd.CombinedOutput()
-	if err != nil {
+
+	if stdout, err = cmd.CombinedOutput(); err != nil {
 		slog.Error(err.Error())
-		return nil, err
-	} else {
-		json.Unmarshal(stdout, logStreams)
+		return err
 	}
 
-	c.model.LogGroups[logGroup] = logStreams
-	for _, a := range *logStreams {
-		slog.Debug(a.LogStreamName)
+	json.Unmarshal(stdout, &logStreams)
+
+	for _, ls := range logStreams {
+		logGroup.LogStreams = append(logGroup.LogStreams, ls)
 	}
 
-	return &c.model.LogGroups, nil
+	return nil
 }
 
 func (c *Client) LogsTail(profile string, log string) (string, error) {
@@ -128,6 +174,7 @@ func (c *Client) LogsTail(profile string, log string) (string, error) {
 }
 
 func (c *Client) Ec2DescribeInstances(profile string) (*[]EC2, error) {
+	//TODO: Add query
 	aws := exec.Command(
 		"aws",
 		"ec2",
@@ -144,7 +191,7 @@ func (c *Client) Ec2DescribeInstances(profile string) (*[]EC2, error) {
 	// Start both
 	var err error
 	if err = jq.Start(); err != nil {
-		slog.Error(err.Error(), nil)
+		slog.Error(err.Error())
 		return nil, err
 	}
 	if err = aws.Run(); err != nil {

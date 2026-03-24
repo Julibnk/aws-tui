@@ -14,15 +14,12 @@ type ProfileList struct {
 
 func NewProfileList(
 	app *App,
-	// m *api.Model, p *tview.Pages,
 ) *ProfileList {
 	list := tview.NewList().ShowSecondaryText(false)
 	list.SetBorder(true)
 	list.SetTitle(string(kindProfiles))
 	list.SetInputCapture(util.WithListInputCapture(list))
-
 	list.SetSelectedFunc(app.ChangeProfile)
-
 	pl := &ProfileList{
 		app:  app,
 		List: list,
@@ -39,13 +36,12 @@ func (pm *ProfileList) Show() {
 	model := pm.app.model
 	pm.app.Pages.AddPage(string(kindProfiles), pm.container, true, true)
 	pm.List.Clear()
-
 	for i := 0; i < len(model.Profiles); i++ {
 		t := ""
-		if model.Profiles[i] == model.Profile {
-			t = "[green]" + model.Profiles[i]
+		if model.Profiles[i].Name == model.Profile {
+			t = "[green]" + model.Profiles[i].Name
 		} else {
-			t = model.Profiles[i]
+			t = model.Profiles[i].Name
 		}
 		pm.List.AddItem(t, "", rune(0), nil)
 	}

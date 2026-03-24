@@ -11,7 +11,6 @@ func main() {
 	if err := logger.Init("./tmp/log.log", slog.LevelDebug); err != nil {
 		panic(err)
 	}
-	slog.Info("Init", slog.String("start-time", "now"))
 
 	app := ui.NewApp()
 	app.ProfileModal.Show()

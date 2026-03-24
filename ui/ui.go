@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"log/slog"
+
 	"github.com/gdamore/tcell/v2"
 	"github.com/julibnk/aws-tui/api"
 	"github.com/julibnk/aws-tui/util"
@@ -46,11 +48,39 @@ type App struct {
 	LogGroupPage *CloudWatchPage
 	S3Page       *S3Page
 	EC2Page      *EC2Page
+	MsgModal     *MsgModal
+}
+
+type MsgModal struct {
+	*tview.Modal
+}
+
+func NewMsgModal(app *App) *MsgModal {
+	var m MsgModal
+	m.Modal = tview.NewModal().
+		SetBackgroundColor(c.Background)
+	m.Modal.SetBorderStyle(tcell.Style{}.Background(c.Background))
+	m.Modal.SetTitle("Info")
+	m.Modal.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
+		app.Pages.HidePage(string(kindLogModal))
+		return event
+	})
+	m.Modal.SetBorder(true)
+	return &m
 }
 
 func (app *App) ChangeProfile(i int, s1, s2 string, r rune) {
-	app.model.Profile = app.model.Profiles[i]
-	app.apiClient.DescribeLogGroups(app.model.Profile)
+	app.model.Profile = app.model.Profiles[i].Name
+
+	if err := app.apiClient.AwsSso(app.model.Profile); err != nil {
+		app.ShowErr(err.Error())
+		return
+	}
+
+	if _, err := app.apiClient.DescribeLogGroups(app.model.Profile); err != nil {
+		app.ShowErr(err.Error())
+		return
+	}
 	app.ProfileModal.List.SetItemText(i, "[green]"+s1, "")
 	app.LogGroupPage.UpdateList()
 	// ticker.Stop()
@@ -65,22 +95,7 @@ func NewApp() *App {
 	model := api.NewModel()
 	client := api.NewApiClient(model)
 	app := &App{}
-
-	c := util.NewColors()
-	theme := tview.Theme{
-		PrimitiveBackgroundColor:    c.Background,
-		ContrastBackgroundColor:     c.Foreground,
-		MoreContrastBackgroundColor: tcell.ColorGreen,
-		BorderColor:                 tcell.ColorWhite,
-		TitleColor:                  tcell.ColorWhite,
-		GraphicsColor:               tcell.ColorGray,
-		PrimaryTextColor:            c.Foreground,
-		SecondaryTextColor:          tcell.ColorYellow,
-		TertiaryTextColor:           tcell.ColorGreen,
-		InverseTextColor:            tcell.ColorWhite,
-		ContrastSecondaryTextColor:  tcell.ColorBlack,
-	}
-	tview.Styles = theme
+	util.InitTheme()
 
 	app.Pages = tview.NewPages()
 
@@ -94,7 +109,9 @@ func NewApp() *App {
 		AddItem(app.Footer, 2, 0, 1, 1, 0, 0, true)
 		// Model:       &api.Model{},
 	app.Application = tview.NewApplication()
-	app.apiClient.GetProfiles()
+	if _, err := app.apiClient.GetProfiles(); err != nil {
+		app.ShowErr(err.Error())
+	}
 
 	// Init pages
 	app.ProfileModal = NewProfileList(app)
@@ -102,13 +119,15 @@ func NewApp() *App {
 	app.EC2Page = NewEc2Page(app)
 	app.S3Page = NewS3Page(app)
 
+	app.MsgModal = NewMsgModal(app)
 	app.Footer.Update([]string{"Search: / ", "Clear: x "}, true)
 
 	app.Pages.
 		AddPage(string(kindCloudwatch), app.LogGroupPage, true, true).
 		AddPage(string(kindEC2), app.EC2Page, true, false).
 		AddPage(string(kindS3), app.S3Page, true, false).
-		AddPage(string(kindProfiles), app.ProfileModal.container, true, true)
+		AddPage(string(kindProfiles), app.ProfileModal.container, true, true).
+		AddPage(string(kindLogModal), app.MsgModal, true, false)
 
 	//CloudWatch
 	app.NavBar.items[0].SetSelectedFunc(func() {
@@ -160,6 +179,36 @@ func NewApp() *App {
 	return app
 }
 
+func (app *App) ShowErr(msg string) {
+	app.ShowMsg(msg, slog.LevelError)
+}
+
+func (app *App) ShowInfo(msg string) {
+	app.ShowMsg(msg, slog.LevelInfo)
+}
+
+func (app *App) ShowWarn(msg string) {
+	app.ShowMsg(msg, slog.LevelWarn)
+}
+
+func (app *App) ShowMsg(msg string, lvl slog.Level) {
+	c := util.NewColors()
+	var msgType string
+	switch lvl {
+	case slog.LevelInfo:
+		msgType = "[" + c.Info.CSS() + "] info: "
+	case slog.LevelWarn:
+		msgType = "[" + c.Warn.CSS() + "] warn: "
+	case slog.LevelError:
+		msgType = "[" + c.Error.CSS() + "] error: "
+	}
+
+	app.MsgModal.SetText(msgType + msg)
+	app.Pages.ShowPage(string(kindLogModal))
+	app.Pages.SendToFront(string(kindLogModal))
+	app.Application.SetFocus(app.MsgModal)
+}
+
 type Pages string
 
 const (
@@ -167,4 +216,5 @@ const (
 	kindEC2        Pages = "EC2"
 	kindS3         Pages = "S3"
 	kindProfiles   Pages = "Profiles"
+	kindLogModal   Pages = "LogModal"
 )

@@ -3,8 +3,8 @@ package api
 func NewModel() *Model {
 	return &Model{
 		Profile:      "",
-		Profiles:     []string{},
-		LogGroups:    make(map[string]*[]LogStream),
+		Profiles:     []Profile{},
+		LogGroups:    []LogGroup{},
 		Tail:         "",
 		Ec2Instances: []EC2{},
 		Bucket:       "",
@@ -14,10 +14,14 @@ func NewModel() *Model {
 	}
 }
 
-type LogGroups map[string]*[]LogStream
-type LogStreams struct {
-	LogStreams []LogStream `json:"LogStreams"`
+type LogGroup struct {
+	LogGroupName  string `json:"logGroupName"`
+	CreationTime  int64  `json:"creationTime"`
+	LogGroupClass string `json:"LogGroupClass"`
+	Arn           string `json:"logGroupArn"`
+	LogStreams    []LogStream
 }
+
 type LogStream struct {
 	LogStreamName       string `json:"logStreamName"`
 	CreationTime        int64  `json:"creationTime"`
@@ -25,10 +29,15 @@ type LogStream struct {
 	FastEventTimestamp  int64  `json:"lastEventTimestamp"`
 }
 
+type Profile struct {
+	Name       string
+	HasSession bool
+}
+
 type Model struct {
 	Profile      string
-	Profiles     []string
-	LogGroups    LogGroups
+	Profiles     []Profile
+	LogGroups    []LogGroup
 	Tail         string
 	Ec2Instances []EC2
 	Bucket       string

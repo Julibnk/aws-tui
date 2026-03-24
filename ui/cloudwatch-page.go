@@ -1,10 +1,12 @@
 package ui
 
 import (
+	"strings"
+
 	"github.com/gdamore/tcell/v2"
+	"github.com/julibnk/aws-tui/api"
 	"github.com/julibnk/aws-tui/ui/components"
 	"github.com/rivo/tview"
-	"strings"
 )
 
 //TODO:
@@ -70,7 +72,8 @@ func NewCloudWatchPage(app *App) *CloudWatchPage {
 			if node.IsExpanded() {
 				node.Collapse()
 			} else {
-				app.apiClient.DescribeLogStreams(app.model.Profile, node.GetText())
+				ref := node.GetReference().(api.LogGroup)
+				app.apiClient.DescribeLogStreams(app.model.Profile, &ref)
 				page.UpdateList()
 				node.Expand()
 			}
@@ -128,9 +131,6 @@ func NewCloudWatchPage(app *App) *CloudWatchPage {
 
 func (page *CloudWatchPage) toggleFullScreen() {
 
-	// page.Grid = tview.NewGrid().SetRows(10, 0).SetColumns(0).SetBorders(true).
-	// 	AddItem(LogGroups, 0, 0, 1, 1, 0, 0, true).
-	// 	AddItem(LogContent, 1, 0, 1, 1, 0, 0, false)
 	page.Grid.Clear()
 	if page.fullscreen {
 		page.Grid.SetRows(10, 0).SetColumns(0).SetBorders(true).
@@ -139,7 +139,6 @@ func (page *CloudWatchPage) toggleFullScreen() {
 		page.fullscreen = false
 
 	} else {
-		// page.Grid.RemoveItem(page.LogGroups)
 		page.Grid.SetRows(0).SetColumns(0).SetBorders(true).
 			AddItem(page.LogContent, 0, 0, 1, 1, 0, 0, true)
 		page.fullscreen = true
@@ -150,12 +149,13 @@ func (page *CloudWatchPage) toggleFullScreen() {
 func (lg *CloudWatchPage) UpdateList() {
 	model := lg.app.model
 	root := tview.NewTreeNode("root")
-	for logGroup, logStreams := range model.LogGroups {
+	for _, group := range model.LogGroups {
 
-		parent := tview.NewTreeNode(logGroup).SetSelectable(true).SetExpanded(false)
+		parent := tview.NewTreeNode(group.LogGroupName).SetSelectable(true).SetExpanded(false)
+		parent.SetReference(group)
 		root.AddChild(parent)
-		if logStreams != nil {
-			for _, child := range *logStreams {
+		if group.LogStreams != nil {
+			for _, child := range group.LogStreams {
 				parent.AddChild(tview.NewTreeNode(child.LogStreamName).SetSelectable(true))
 			}
 		}
@@ -169,12 +169,12 @@ func (lg *CloudWatchPage) Filter(str string) {
 	root := lg.LogGroups.tree.GetRoot()
 	root.ClearChildren()
 
-	for logGroup := range model.LogGroups {
+	for _, logGroup := range model.LogGroups {
 		if len(str) != 0 &&
-			!strings.Contains(strings.ToLower(logGroup), strings.ToLower(str)) {
+			!strings.Contains(strings.ToLower(logGroup.LogGroupName), strings.ToLower(str)) {
 			continue
 		}
-		parent := tview.NewTreeNode(logGroup).SetSelectable(true).SetExpanded(false)
+		parent := tview.NewTreeNode(logGroup.LogGroupName).SetSelectable(true).SetExpanded(false)
 		root.AddChild(parent)
 		// for _, child := range logGroup.LogStreams {
 		// 	parent.AddChild(tview.NewTreeNode(child).SetSelectable(true))
