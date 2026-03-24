@@ -21,8 +21,7 @@ func NewProfileList(
 	list.SetTitle(string(kindProfiles))
 	list.SetInputCapture(util.WithListInputCapture(list))
 
-	//TODO: check SelectProfile
-	list.SetSelectedFunc(app.SelectProfile)
+	list.SetSelectedFunc(app.ChangeProfile)
 
 	pl := &ProfileList{
 		app:  app,

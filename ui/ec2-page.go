@@ -46,7 +46,7 @@ func (p *EC2Page) ShowInstances() {
 		"InstanceType",
 		"State",
 	}
-	apiClient.SearchInstanceList(model.Profile)
+	apiClient.Ec2DescribeInstances(model.Profile)
 	// row, col := len(p.model.Ec2Instances), 1
 
 	// a := map[string]any{

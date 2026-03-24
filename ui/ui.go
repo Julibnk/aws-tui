@@ -48,15 +48,10 @@ type App struct {
 	EC2Page      *EC2Page
 }
 
-// TODO: check select profile
-func (app *App) SelectProfile(i int, s1, s2 string, r rune) {
-	//TODO: Fix app circular dependency
-	//and select profile
-	app.model.SelectProfile(i)
-	app.apiClient.SearchLogGroups(app.model.Profile)
-
+func (app *App) ChangeProfile(i int, s1, s2 string, r rune) {
+	app.model.Profile = app.model.Profiles[i]
+	app.apiClient.DescribeLogGroups(app.model.Profile)
 	app.ProfileModal.List.SetItemText(i, "[green]"+s1, "")
-
 	app.LogGroupPage.UpdateList()
 	// ticker.Stop()
 

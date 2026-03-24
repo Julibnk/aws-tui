@@ -56,7 +56,7 @@ func (p *S3Page) Show() {
 	p.list.SetSelectedFunc(func(i int, main string, _ string, r rune) {
 		if model.BucketNode == nil {
 			model.Bucket = model.RootNode.Children[i].Name
-			apiClient.LsBucket(model.Profile)
+			apiClient.S3_ls(model.Profile)
 			p.selectedNode = model.BucketNode
 			p.refresh()
 		} else {
@@ -86,7 +86,7 @@ func (p *S3Page) Show() {
 
 			if p.selectedNode.Children[p.list.GetCurrentItem()].Path == "s3://" {
 				model.Bucket = p.selectedNode.Children[p.list.GetCurrentItem()].Name
-				apiClient.LsBucket(model.Profile)
+				apiClient.S3_ls(model.Profile)
 			}
 			p.selectedNode = p.selectedNode.Children[p.list.GetCurrentItem()]
 			p.refresh()
