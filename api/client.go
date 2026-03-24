@@ -3,11 +3,10 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"log/slog"
 	"os/exec"
 	"slices"
 	"strings"
-
-	"github.com/julibnk/aws-tui/logger"
 )
 
 type Client struct {
@@ -20,7 +19,7 @@ func NewApiClient(m *Model) *Client {
 	}
 }
 
-func (c *Client) GetProfiles() *[]string {
+func (c *Client) GetProfiles() (*[]string, error) {
 
 	output, err := exec.Command(
 		"aws",
@@ -30,16 +29,16 @@ func (c *Client) GetProfiles() *[]string {
 
 	if err != nil {
 		panic(err)
+		return nil, err
 	}
 
 	c.model.Profiles = strings.Split(string(output), "\n")
 	c.model.Profiles = slices.Delete(c.model.Profiles, len(c.model.Profiles)-1, len(c.model.Profiles))
-	return &c.model.Profiles
+	return &c.model.Profiles, nil
 }
 
-func (c *Client) SearchLogGroups(profile string) *[]LogGroup {
+func (c *Client) DescribeLogGroups(profile string) *LogGroups {
 
-	// aws logs tail $(aws logs describe-log-groups --profile=$AWS_PROFILE | jq -r '.[] | map(.logGroupName) | .[]' | fzf --height=10) --profile=$AWS_PROFILE --follow
 	awsCmd := exec.Command(
 		"aws",
 		"logs",
@@ -64,22 +63,42 @@ func (c *Client) SearchLogGroups(profile string) *[]LogGroup {
 
 	logGroups := strings.Split(out.String(), "\n")
 	for _, logGroup := range logGroups {
+		c.model.LogGroups[logGroup] = nil
 
-		item := LogGroup{Name: logGroup, LogStreams: []string{}}
-		for range 4 {
-			item.LogStreams = append(item.LogStreams, "subitem ")
-
-		}
-		c.model.LogGroups = append(c.model.LogGroups, item)
 	}
-	// for i := 0; i < len(m.logGroups); i++ {
-	// 	pg.AddItem(pg.logGroups[i], "", rune(0), nil)
-	// }
 	return &c.model.LogGroups
 
 }
 
-func (c *Client) TailLog(profile string, log string) string {
+func (c *Client) DescribeLogStreams(profile string, logGroup string) (*LogGroups, error) {
+	var logStreams *[]LogStream
+
+	cmd := exec.Command(
+		"aws",
+		"logs",
+		"describe-log-streams",
+		"--log-group-name", logGroup,
+		"--profile", profile,
+		"--order-by", "LastEventTime",
+		"--descending",
+	)
+	stdout, err := cmd.CombinedOutput()
+	if err != nil {
+		slog.Error(err.Error())
+		return nil, err
+	} else {
+		json.Unmarshal(stdout, logStreams)
+	}
+
+	c.model.LogGroups[logGroup] = logStreams
+	for _, a := range *logStreams {
+		slog.Debug(a.LogStreamName)
+	}
+
+	return &c.model.LogGroups, nil
+}
+
+func (c *Client) LogsTail(profile string, log string) (string, error) {
 
 	// TODO: implementar --follow
 	//Hay que leer del cmd StdoutPipe y de alguna manera (go routine + channel?)
@@ -100,34 +119,45 @@ func (c *Client) TailLog(profile string, log string) string {
 
 	pipe, err := cmd.Output()
 	if err != nil {
-		logger.Error(err.Error(), nil)
+		slog.Error(err.Error())
+		return "", err
 	} else {
 		c.model.Tail = string(pipe)
 	}
-	return c.model.Tail
+	return c.model.Tail, nil
 }
 
-func (c *Client) SearchInstanceList(profile string) *[]EC2 {
-	cmd := exec.Command(
+func (c *Client) Ec2DescribeInstances(profile string) (*[]EC2, error) {
+	aws := exec.Command(
 		"aws",
 		"ec2",
 		"describe-instances",
 		"--profile", profile,
 	)
-	jqCmd := exec.Command("jq", "-r", ".Reservations | [.[] | .Instances[]]")
+	jq := exec.Command("jq", "-r", ".Reservations | [.[] | .Instances[]]")
 
 	var out bytes.Buffer
-	pipe, _ := cmd.StdoutPipe()
-	jqCmd.Stdin = pipe
-	jqCmd.Stdout = &out
+	pipe, _ := aws.StdoutPipe()
+	jq.Stdin = pipe
+	jq.Stdout = &out
 
 	// Start both
-	_ = jqCmd.Start()
-	_ = cmd.Run()
-	_ = jqCmd.Wait()
+	var err error
+	if err = jq.Start(); err != nil {
+		slog.Error(err.Error(), nil)
+		return nil, err
+	}
+	if err = aws.Run(); err != nil {
+		slog.Error(err.Error())
+		return nil, err
+	}
+	if err = jq.Wait(); err != nil {
+		slog.Error(err.Error())
+		return nil, err
+	}
 
 	json.Unmarshal(out.Bytes(), &c.model.Ec2Instances)
-	return &c.model.Ec2Instances
+	return &c.model.Ec2Instances, nil
 }
 
 func (c *Client) UpdateBuckets(profile string) {
@@ -166,7 +196,7 @@ func (c *Client) UpdateBuckets(profile string) {
 
 }
 
-func (c *Client) LsBucket(profile string) {
+func (c *Client) S3_ls(profile string) {
 
 	//TODO: buscar primer nivel y hacer recursve en una goroutine
 	uri := c.model.RootNode.Name + c.model.Bucket + "/"
@@ -341,4 +371,3 @@ func recursive(parentNode *S3Node, files []string, level int) {
 	}
 
 }
-

@@ -2,10 +2,8 @@ package ui
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/gdamore/tcell/v2"
-	"github.com/julibnk/aws-tui/logger"
 	"github.com/julibnk/aws-tui/util"
 	"github.com/navidys/tvxwidgets"
 	"github.com/rivo/tview"
@@ -108,16 +106,16 @@ func (f *Footer) SetLoading() {
 	// que debugar
 
 	update := func() {
-		tick := time.NewTicker(100 * time.Millisecond)
-		for {
-			select {
-			case <-tick.C:
-				logger.Debug("tick", nil)
-				f.spinner.Pulse()
-			}
-			logger.Debug("ticckkkkkkkk", nil)
-			f.app.Application.Draw()
-		}
+		// tick := time.NewTicker(100 * time.Millisecond)
+		// for {
+		// 	select {
+		// 	case <-tick.C:
+		// 		logger.Debug("tick", nil)
+		// 		f.spinner.Pulse()
+		// 	}
+		// 	logger.Debug("ticckkkkkkkk", nil)
+		// 	f.app.Application.Draw()
+		// }
 	}
 	go update()
 
