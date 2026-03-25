@@ -11,11 +11,7 @@ import (
 
 type NavBar struct {
 	*tview.Flex
-	items  []*tview.Button
-	styles struct {
-		base     tcell.Style
-		selected tcell.Style
-	}
+	items []*tview.Button
 }
 
 var c = util.NewColors()
@@ -29,27 +25,29 @@ var ITEM_LBL = []string{
 	"SQS (%d)",
 }
 
-func NewNavBar(app *App) *NavBar {
-	f := tview.NewFlex()
-	f.SetBackgroundColor(c.Selection_background)
+type FooterState int
 
+const (
+	kindLogGroup FooterState = iota
+	kindLogStream
+	kindLogContent
+	kindEc2Item
+)
+
+var shortcuts = make(map[FooterState][]string)
+
+func NewNavBar(app *App) *NavBar {
+	initShortcuts()
 	nv := &NavBar{
-		Flex:  f,
+		Flex:  tview.NewFlex(),
 		items: make([]*tview.Button, len(ITEM_LBL)),
-		styles: struct {
-			base     tcell.Style
-			selected tcell.Style
-		}{
-			base:     tcell.StyleDefault.Background(c.Selection_background).Foreground(c.Foreground),
-			selected: tcell.StyleDefault.Background(c.Selection_foreground).Foreground(c.Color0),
-		},
 	}
 
 	nv.Flex.AddItem(tview.NewTextView(), 2, 0, false)
 	for i := range ITEM_LBL {
 		lbl := fmt.Sprintf(ITEM_LBL[i], i+1)
 		lbl_len := len(lbl)
-		item := tview.NewButton(lbl).SetStyle(nv.styles.base)
+		item := tview.NewButton(lbl).SetLabelColor(c.Background) //.SetStyle(nv.styles.base)
 		nv.items[i] = item
 
 		nv.Flex.AddItem(item, lbl_len+2, 0, false)
@@ -57,17 +55,37 @@ func NewNavBar(app *App) *NavBar {
 		item.SetBorder(false)
 	}
 	nv.Flex.AddItem(tview.NewTextView(), 0, 1, false)
-	nv.Flex.AddItem(tview.NewButton("profile (p)").SetStyle(nv.styles.base), 12, 0, false)
+
+	// nv.Flex.AddItem(tview.NewButton("profile (p)"), 12, 0, false) //button .SetStyle(nv.styles.base)
+
 	nv.Flex.AddItem(tview.NewTextView(), 1, 0, false)
 	return nv
+}
+
+func initShortcuts() {
+
+	shortcuts[kindLogGroup] = []string{
+		"search /",
+		"expand <enter>",
+		"tail t",
+	}
+	shortcuts[kindLogStream] = []string{
+		"display: <enter>",
+	}
+	shortcuts[kindLogContent] = []string{
+		"groups: <esc>",
+		"fullscreen: F",
+	}
+	shortcuts[kindEc2Item] = []string{}
+
 }
 
 func (nv *NavBar) SelectPage(page int) {
 	for i := range nv.items {
 		if i == page {
-			nv.items[i].SetStyle(nv.styles.selected)
+			// nv.items[i].SetStyle(nv.styles.selected)
 		} else {
-			nv.items[i].SetStyle(nv.styles.base)
+			// nv.items[i].SetStyle(nv.styles.base)
 		}
 	}
 }
@@ -75,7 +93,10 @@ func (nv *NavBar) SelectPage(page int) {
 type Footer struct {
 	app *App
 	*tview.Flex
-	style     tcell.Style
+	// leftSection  *tview.Flex
+	right *tview.TextView
+	left  *tview.TextView
+
 	spinner   *tvxwidgets.Spinner
 	h_items   []string
 	load_msg  string
@@ -83,16 +104,28 @@ type Footer struct {
 }
 
 func NewFooter(app *App) *Footer {
-	f := tview.NewFlex()
-	f.SetBackgroundColor(c.Color3)
+
+	flex, left, right :=
+		tview.NewFlex(),
+		tview.NewTextView(),
+		tview.NewTextView()
+
+	flex.AddItem(left, 0, 1, false).
+		AddItem(right, 30, 1, false)
+
+	left.SetTextColor(c.Color6)
+	right.SetTextColor(c.Color7)
+	//TODO: change
+	right.SetTextStyle(tcell.Style{}.Bold(true).Foreground(c.Color7).Underline(true))
+
 	return &Footer{
-		app:       app,
-		Flex:      f,
-		spinner:   tvxwidgets.NewSpinner().SetStyle(3),
-		h_items:   []string{},
-		load_msg:  "loading",
-		style:     tcell.Style{}.Background(c.Color6).Foreground(c.Color0),
-		toast_msg: "errorrrr",
+		app:      app,
+		Flex:     flex,
+		left:     left,
+		right:    right,
+		spinner:  tvxwidgets.NewSpinner().SetStyle(3),
+		h_items:  []string{},
+		load_msg: "loading",
 	}
 
 }
@@ -121,19 +154,18 @@ func (f *Footer) SetLoading() {
 
 }
 
-func (f *Footer) Update(lbl []string, loading bool) {
+func (f *Footer) Update(state FooterState) {
 
-	f.Flex.AddItem(f.spinner, 2, 0, false)
-	f.Flex.AddItem(tview.NewTextView().SetText("loading"), 9, 0, false)
-	for _, s := range lbl {
-
-		lbl_len := len(s)
-		f.Flex.AddItem(tview.NewTextView().SetText(s).SetTextStyle(f.style), lbl_len-1, 0, false)
-		f.Flex.AddItem(tview.NewTextView().SetText(" | ").SetTextStyle(f.style), 3, 0, false)
+	var txt string
+	for _, s := range shortcuts[state] {
+		if txt == "" {
+			txt = " " + s
+		} else {
+			txt = txt + " - " + s
+		}
 	}
+	f.left.SetText(txt)
 
-	style := tcell.Style{}.Background(c.Color1).Foreground(c.Color0)
-	f.Flex.AddItem(tview.NewTextView().SetTextStyle(f.style), 0, 3, false)
-	f.Flex.AddItem(tview.NewTextView().SetTextStyle(style).SetText("Error"), 0, 1, false)
+	f.right.SetText("<ctrl-p> " + f.app.model.Profile)
 
 }

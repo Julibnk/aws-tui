@@ -1,7 +1,10 @@
 package ui
 
 import (
+	"log/slog"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/julibnk/aws-tui/api"
@@ -40,7 +43,7 @@ func NewCloudWatchPage(app *App) *CloudWatchPage {
 		LogContent: tview.NewTextView().
 			SetDynamicColors(true).
 			SetTextAlign(tview.AlignCenter).
-			SetText(string("\n\n\n\n\n Empty log content :(")),
+			SetText(string("\n\n\n\n\n\n\n Empty log content :(")),
 		LogGroups: &LogGroups{
 			tree: tview.NewTreeView().SetTopLevel(1).SetPrefixes([]string{
 				icons[CHEVRON_DOWN] + " ",
@@ -53,30 +56,64 @@ func NewCloudWatchPage(app *App) *CloudWatchPage {
 	LogContent := page.LogContent
 	LogGroups := page.LogGroups
 
-	//Set up Log group list
+	//*******************************************
+	// LOG GROUP
+	//*******************************************
+
+	LogGroups.tree.SetChangedFunc(func(node *tview.TreeNode) {
+		slog.Debug("onchange")
+		switch node.GetReference().(type) {
+		case api.LogGroup:
+			slog.Debug("onchange lg")
+			app.Footer.Update(kindLogGroup)
+		case api.LogStream:
+			slog.Debug("onchange ls")
+			app.Footer.Update(kindLogStream)
+
+		}
+	})
+
 	LogGroups.tree.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
 		node := LogGroups.tree.GetCurrentNode()
-		if node.GetLevel() == 1 && event.Rune() == 't' {
-			apiClient.LogsTail(model.Profile, node.GetText())
-			LogContent.SetTextAlign(tview.AlignLeft).SetText(tview.TranslateANSI(model.Tail))
-			app.Application.SetFocus(LogContent)
-			LogGroups.tree.SetCurrentNode(nil)
-			LogContent.SetBorder(true).SetTitle(" tailing ").SetTitleAlign(tview.AlignLeft)
+		switch ref := node.GetReference().(type) {
+
+		case api.LogGroup:
+			if event.Rune() == 't' {
+				apiClient.LogsTail(model.Profile, ref.LogGroupName)
+				LogContent.SetTextAlign(tview.AlignLeft).SetText(tview.TranslateANSI(model.Tail))
+				app.Application.SetFocus(LogContent)
+				// LogGroups.tree.SetCurrentNode(nil)
+			}
+		case api.LogStream:
 		}
+
 		return event
 	})
 
 	LogGroups.tree.SetSelectedFunc(
 		func(node *tview.TreeNode) {
-			node.GetReference()
-			if node.IsExpanded() {
-				node.Collapse()
-			} else {
-				ref := node.GetReference().(api.LogGroup)
-				app.apiClient.DescribeLogStreams(app.model.Profile, &ref)
-				page.UpdateList()
-				node.Expand()
+			ref := node.GetReference()
+
+			switch ref := ref.(type) {
+			case api.LogGroup:
+
+				if node.IsExpanded() {
+					node.Collapse()
+				} else {
+					app.apiClient.DescribeLogStreams(app.model.Profile, &ref)
+					node.ClearChildren()
+					node.SetText(ref.LogGroupName + "[" + c.Color3.CSS() + "]" + " (" + strconv.Itoa(len(ref.LogStreams)) + ")")
+					for _, ls := range ref.LogStreams {
+						childNode := tview.NewTreeNode(ls.LogStreamName + " [red]" + time.UnixMilli(ls.CreationTime).Format("2006-01-02 15:04:05")).SetSelectable(true).SetExpanded(false)
+						childNode.SetReference(ls)
+						node.AddChild(childNode)
+					}
+					node.Expand()
+				}
+			case api.LogStream:
+				slog.Debug("selected logstream", slog.Any("logstream", ref))
 			}
+
 		})
 
 	LogGroups.search.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
@@ -108,11 +145,34 @@ func NewCloudWatchPage(app *App) *CloudWatchPage {
 		return event
 	})
 
+	//*******************************************
+	// LOG CONTENT
+	//*******************************************
+	LogContent.SetBorder(true).SetTitle(" Log content ").SetTitleAlign(tview.AlignLeft)
+	LogContent.SetBorderStyle(tcell.Style{}.Foreground(c.Foreground2))
+	LogContent.SetTitleColor(c.Foreground2)
+
+	LogContent.SetFocusFunc(func() {
+		app.Footer.Update(kindLogContent)
+		switch ref := LogGroups.tree.GetCurrentNode().GetReference().(type) {
+		case api.LogGroup:
+			LogContent.SetTitle(ref.LogGroupName)
+		case api.LogStream:
+			LogContent.SetTitle(ref.LogStreamName)
+		}
+		LogContent.SetBorderStyle(tcell.Style{}.Foreground(c.Color3))
+		LogContent.SetTitleColor(c.Color7)
+	})
+	LogContent.SetBlurFunc(func() {
+		app.Footer.Update(kindLogContent)
+		LogContent.SetBorderStyle(tcell.Style{}.Foreground(c.Foreground2))
+		LogContent.SetTitleColor(c.Foreground2)
+	})
+
 	LogContent.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
 		if event.Key() == tcell.KeyEscape {
 			t := LogGroups.tree
 			page.app.Application.SetFocus(t)
-			t.SetCurrentNode(t.GetRoot())
 			return nil
 		}
 		if event.Rune() == 'F' {
@@ -163,21 +223,38 @@ func (lg *CloudWatchPage) UpdateList() {
 	lg.LogGroups.tree.SetRoot(root).SetCurrentNode(root)
 }
 
+// TODO: Unify filter, update and setSelectedFunc
+// 1 - when creating the component init root node.
+// 2 - Unify update and filter in single funcion
+// 3 - Refresh with that function when setSelectedFunc
 func (lg *CloudWatchPage) Filter(str string) {
 
 	model := lg.app.model
 	root := lg.LogGroups.tree.GetRoot()
 	root.ClearChildren()
 
-	for _, logGroup := range model.LogGroups {
+	for _, group := range model.LogGroups {
 		if len(str) != 0 &&
-			!strings.Contains(strings.ToLower(logGroup.LogGroupName), strings.ToLower(str)) {
+			!strings.Contains(strings.ToLower(group.LogGroupName), strings.ToLower(str)) {
 			continue
 		}
-		parent := tview.NewTreeNode(logGroup.LogGroupName).SetSelectable(true).SetExpanded(false)
+
+		parent := tview.NewTreeNode(group.LogGroupName).SetSelectable(true).SetExpanded(false)
+		parent.SetReference(group)
 		root.AddChild(parent)
-		// for _, child := range logGroup.LogStreams {
-		// 	parent.AddChild(tview.NewTreeNode(child).SetSelectable(true))
+		if group.LogStreams != nil {
+			for _, ls := range group.LogStreams {
+				childNode := tview.NewTreeNode(ls.LogStreamName + " [red]" + time.UnixMilli(ls.CreationTime).Format("2006-01-02 15:04:05")).SetSelectable(true).SetExpanded(false)
+				childNode.SetReference(ls)
+				parent.AddChild(childNode)
+			}
+		}
+
+		// parent.SetReference(group)
+		// root.AddChild(parent)
+		// for _, child := range group.LogStreams {
+		// 	child :=
+		// 		parent.AddChild(tview.NewTreeNode(child).SetSelectable(true))
 		// }
 	}
 }

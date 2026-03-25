@@ -59,7 +59,7 @@ func NewMsgModal(app *App) *MsgModal {
 	var m MsgModal
 	m.Modal = tview.NewModal().
 		SetBackgroundColor(c.Background)
-	m.Modal.SetBorderStyle(tcell.Style{}.Background(c.Background))
+	// m.Modal.SetBorderStyle(tcell.Style{}.Background(c.Background))
 	m.Modal.SetTitle("Info")
 	m.Modal.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
 		app.Pages.HidePage(string(kindLogModal))
@@ -71,6 +71,7 @@ func NewMsgModal(app *App) *MsgModal {
 
 func (app *App) ChangeProfile(i int, s1, s2 string, r rune) {
 	app.model.Profile = app.model.Profiles[i].Name
+	app.Footer.Update(kindLogGroup)
 
 	if err := app.apiClient.AwsSso(app.model.Profile); err != nil {
 		app.ShowErr(err.Error())
@@ -118,9 +119,7 @@ func NewApp() *App {
 	app.LogGroupPage = NewCloudWatchPage(app)
 	app.EC2Page = NewEc2Page(app)
 	app.S3Page = NewS3Page(app)
-
 	app.MsgModal = NewMsgModal(app)
-	app.Footer.Update([]string{"Search: / ", "Clear: x "}, true)
 
 	app.Pages.
 		AddPage(string(kindCloudwatch), app.LogGroupPage, true, true).

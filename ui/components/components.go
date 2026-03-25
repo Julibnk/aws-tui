@@ -33,18 +33,8 @@ func NewSearchInput(onChange func(str string), onInputCapture func(event *tcell.
 	c := util.NewColors()
 
 	input := tview.NewInputField().
-		SetPlaceholder("Search ").
-		SetPlaceholderStyle(tcell.Style{}.
-			Bold(true).
-			Foreground(c.Selection_foreground).
-			Background(c.Selection_background)).
-		SetLabelStyle(tcell.Style{}.
-			Bold(true).
-			Foreground(c.Color4)).
-		SetFieldStyle(tcell.Style{}.
-			Bold(true).
-			Foreground(c.Color0).
-			Background(c.Color5)).
+		SetLabel("Search ").
+		SetFieldTextColor(c.Background).
 		SetChangedFunc(onChange)
 
 	if onInputCapture != nil {

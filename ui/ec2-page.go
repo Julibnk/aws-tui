@@ -2,7 +2,7 @@ package ui
 
 import (
 	"github.com/gdamore/tcell/v2"
-	"github.com/julibnk/aws-tui/util"
+	// "github.com/julibnk/aws-tui/util"
 	"github.com/rivo/tview"
 )
 
@@ -54,26 +54,27 @@ func (p *EC2Page) ShowInstances() {
 	// }
 	// logger.Debug("instances", a)
 
-	c := util.NewColors()
-	thStyle := tcell.Style{}.Foreground(c.Color5)
-	statStyle := tcell.Style{}.Foreground(c.Color2)
+	// c := util.NewColors()
+	thStyle := tcell.Style{}.Foreground(c.Color6)
+	// statStyle := tcell.Style{}.Foreground(c.Color2)
 
 	for i, ec2 := range model.Ec2Instances {
 		if i == 0 {
 			for headerIdx, HEADER := range HEADERS {
 				p.table.SetCell(0, headerIdx,
 					&tview.TableCell{
-						Text:  HEADER,
-						Style: thStyle})
+						Text: HEADER,
+						// Style: thStyle
+					})
 			}
-			// p.table.SetCell(0, 1, &tview.TableCell{
-			// 	Text: "InstanceId", Style: thStyle})
-			// p.table.SetCell(0, 0, &tview.TableCell{
-			// 	Text: "InstanceId", Style: thStyle})
-			// p.table.SetCell(0, 0, &tview.TableCell{
-			// 	Text: "InstanceId", Style: thStyle})
-			// p.table.SetCell(0, 0, &tview.TableCell{
-			// 	Text: "InstanceId", Style: thStyle})
+			p.table.SetCell(0, 1, &tview.TableCell{
+				Text: "InstanceId", Style: thStyle})
+			p.table.SetCell(0, 0, &tview.TableCell{
+				Text: "InstanceId", Style: thStyle})
+			p.table.SetCell(0, 0, &tview.TableCell{
+				Text: "InstanceId", Style: thStyle})
+			p.table.SetCell(0, 0, &tview.TableCell{
+				Text: "InstanceId", Style: thStyle})
 		}
 
 		row := i + 1
@@ -93,8 +94,8 @@ func (p *EC2Page) ShowInstances() {
 		//State
 		p.table.SetCell(row, 4,
 			&tview.TableCell{
-				Text:  ec2.State.Name,
-				Style: statStyle,
+				Text: ec2.State.Name,
+				// Style: statStyle,
 			})
 
 		for _, tag := range ec2.Tags {

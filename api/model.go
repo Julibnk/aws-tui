@@ -19,6 +19,7 @@ type LogGroup struct {
 	CreationTime  int64  `json:"creationTime"`
 	LogGroupClass string `json:"LogGroupClass"`
 	Arn           string `json:"logGroupArn"`
+	expanded      bool
 	LogStreams    []LogStream
 }
 
@@ -36,6 +37,7 @@ type Profile struct {
 
 type Model struct {
 	Profile      string
+	Region       string
 	Profiles     []Profile
 	LogGroups    []LogGroup
 	Tail         string

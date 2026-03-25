@@ -17,6 +17,13 @@ func NewProfileList(
 ) *ProfileList {
 	list := tview.NewList().ShowSecondaryText(false)
 	list.SetBorder(true)
+	// list.SetFocusFunc(func() {
+	// 	list.SetFocusFunc
+	// })
+	// list.SetBlurFunc(func() {
+	// 	list.SetBorderStyle(&tcell.Style{}.Url)
+	// })
+	// list.SetBorderStyle()
 	list.SetTitle(string(kindProfiles))
 	list.SetInputCapture(util.WithListInputCapture(list))
 	list.SetSelectedFunc(app.ChangeProfile)

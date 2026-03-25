@@ -52,13 +52,14 @@ func (c *Client) GetProfiles() (*[]Profile, error) {
 func (c *Client) AwsSso(profile string) error {
 
 	// First we check if there is a valid token
-	_, err := exec.Command(
+	stdout, err := exec.Command(
 		"aws",
 		"sts",
 		"get-caller-identity",
 		"--profile", profile,
 	).CombinedOutput()
 
+	slog.Debug("sso get caller identity", slog.String("stdout", string(stdout)))
 	if err == nil {
 		return nil
 	}
@@ -127,6 +128,7 @@ func (c *Client) DescribeLogStreams(profile string, logGroup *LogGroup) error {
 		"--profile", profile,
 		"--query", "logStreams[*]",
 		"--order-by", "LastEventTime",
+		"--max-items", "20",
 		"--descending",
 	)
 
