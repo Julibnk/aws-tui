@@ -78,6 +78,9 @@ func (app *App) ChangeProfile(i int, s1, s2 string, r rune) {
 		return
 	}
 
+	app.ProfileModal.close()
+	app.Application.SetFocus(app.LogGroupPage)
+
 	if _, err := app.apiClient.DescribeLogGroups(app.model.Profile); err != nil {
 		app.ShowErr(err.Error())
 		return
@@ -87,8 +90,6 @@ func (app *App) ChangeProfile(i int, s1, s2 string, r rune) {
 	// ticker.Stop()
 
 	// app.NavBar.profile.SetLabel("(p) " + app.Model.Profile)
-	app.ProfileModal.close()
-	app.Application.SetFocus(app.LogGroupPage)
 }
 
 func NewApp() *App {
@@ -142,15 +143,6 @@ func NewApp() *App {
 	})
 
 	app.Application.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
-		// if event.Rune() == 'p' {
-		// 	if n, _ := app.Pages.GetFrontPage(); n == string(kindProfiles) {
-		// 		app.Pages.HidePage(string(kindProfiles))
-		// 	} else {
-		// 		app.Pages.ShowPage(string(kindProfiles))
-		// 		app.ProfileModal.Show()
-		// 	}
-		// }
-
 		if app.model.Profile == "" {
 			return event
 		}

@@ -35,7 +35,7 @@ func NewSearchInput(onChange func(str string), onInputCapture func(event *tcell.
 	input := tview.NewInputField().
 		SetLabel("Search ").
 		SetFieldTextColor(c.Background).
-		SetChangedFunc(onChange)
+		SetChangedFunc(onChange).SetFieldWidth(30)
 
 	if onInputCapture != nil {
 		input.SetInputCapture(onInputCapture)

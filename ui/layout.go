@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/julibnk/aws-tui/util"
@@ -98,7 +99,7 @@ type Footer struct {
 	left  *tview.TextView
 
 	spinner   *tvxwidgets.Spinner
-	h_items   []string
+	help_itm  []string
 	load_msg  string
 	toast_msg string
 }
@@ -110,7 +111,9 @@ func NewFooter(app *App) *Footer {
 		tview.NewTextView(),
 		tview.NewTextView()
 
-	flex.AddItem(left, 0, 1, false).
+	spinner := tvxwidgets.NewSpinner().SetStyle(3)
+	flex.AddItem(spinner, 0, 1, false).
+		AddItem(left, 0, 1, false).
 		AddItem(right, 30, 1, false)
 
 	left.SetTextColor(c.Color6)
@@ -123,8 +126,8 @@ func NewFooter(app *App) *Footer {
 		Flex:     flex,
 		left:     left,
 		right:    right,
-		spinner:  tvxwidgets.NewSpinner().SetStyle(3),
-		h_items:  []string{},
+		spinner:  spinner,
+		help_itm: []string{},
 		load_msg: "loading",
 	}
 
@@ -132,6 +135,8 @@ func NewFooter(app *App) *Footer {
 
 func (f *Footer) SetLoading() {
 
+	// stop := make(chan struct{})
+	tick := time.NewTicker(100 * time.Millisecond)
 	//Por alguna razon esto no acaba de funcionar correctamente.
 	// El tick se ejecuta una vez, parece que espera 1 seg (aprox) y
 	// luego empieza a hacer el bucle y pinta bien el loader, no se si es
@@ -139,18 +144,18 @@ func (f *Footer) SetLoading() {
 	// que debugar
 
 	update := func() {
-		// tick := time.NewTicker(100 * time.Millisecond)
-		// for {
-		// 	select {
-		// 	case <-tick.C:
-		// 		logger.Debug("tick", nil)
-		// 		f.spinner.Pulse()
-		// 	}
-		// 	logger.Debug("ticckkkkkkkk", nil)
-		// 	f.app.Application.Draw()
-		// }
+		for {
+			select {
+			case <-tick.C:
+				f.spinner.Pulse()
+				// case <-stop:
+				// 	return
+			}
+			f.app.Application.Draw()
+		}
 	}
 	go update()
+	// return stop
 
 }
 

@@ -13,9 +13,6 @@ import (
 )
 
 //TODO:
-// - add reference con node type
-// - enter if parent collapse
-//     - change icon
 // - enter if chidren get-log-events
 // - t in parent tail
 
@@ -27,10 +24,11 @@ type LogGroups struct {
 
 type CloudWatchPage struct {
 	*tview.Grid
-	LogGroups  *LogGroups
-	LogContent *tview.TextView
-	fullscreen bool
-	app        *App
+	LogGroups    *LogGroups
+	LogContent   *tview.TextView
+	selectedNode *tview.TreeNode
+	fullscreen   bool
+	app          *App
 }
 
 func NewCloudWatchPage(app *App) *CloudWatchPage {
@@ -61,28 +59,34 @@ func NewCloudWatchPage(app *App) *CloudWatchPage {
 	//*******************************************
 
 	LogGroups.tree.SetChangedFunc(func(node *tview.TreeNode) {
-		slog.Debug("onchange")
 		switch node.GetReference().(type) {
 		case api.LogGroup:
-			slog.Debug("onchange lg")
 			app.Footer.Update(kindLogGroup)
 		case api.LogStream:
-			slog.Debug("onchange ls")
 			app.Footer.Update(kindLogStream)
+		}
+	})
 
+	LogGroups.tree.SetFocusFunc(func() {
+		if page.selectedNode != nil {
+			LogGroups.tree.SetCurrentNode(page.selectedNode)
 		}
 	})
 
 	LogGroups.tree.SetInputCapture(func(event *tcell.EventKey) *tcell.EventKey {
 		node := LogGroups.tree.GetCurrentNode()
-		switch ref := node.GetReference().(type) {
+		if node == nil {
+			return event
+		}
 
+		switch ref := node.GetReference().(type) {
 		case api.LogGroup:
 			if event.Rune() == 't' {
+				page.selectedNode = node
+				LogGroups.tree.SetCurrentNode(nil)
 				apiClient.LogsTail(model.Profile, ref.LogGroupName)
 				LogContent.SetTextAlign(tview.AlignLeft).SetText(tview.TranslateANSI(model.Tail))
 				app.Application.SetFocus(LogContent)
-				// LogGroups.tree.SetCurrentNode(nil)
 			}
 		case api.LogStream:
 		}
@@ -92,19 +96,17 @@ func NewCloudWatchPage(app *App) *CloudWatchPage {
 
 	LogGroups.tree.SetSelectedFunc(
 		func(node *tview.TreeNode) {
-			ref := node.GetReference()
-
-			switch ref := ref.(type) {
+			switch ref := node.GetReference().(type) {
 			case api.LogGroup:
-
 				if node.IsExpanded() {
 					node.Collapse()
 				} else {
+					app.Footer.SetLoading()
 					app.apiClient.DescribeLogStreams(app.model.Profile, &ref)
 					node.ClearChildren()
 					node.SetText(ref.LogGroupName + "[" + c.Color3.CSS() + "]" + " (" + strconv.Itoa(len(ref.LogStreams)) + ")")
 					for _, ls := range ref.LogStreams {
-						childNode := tview.NewTreeNode(ls.LogStreamName + " [red]" + time.UnixMilli(ls.CreationTime).Format("2006-01-02 15:04:05")).SetSelectable(true).SetExpanded(false)
+						childNode := tview.NewTreeNode(ls.LogStreamName + " [" + c.Color5.CSS() + "]" + time.UnixMilli(ls.CreationTime).Format("2006-01-02 15:04:05")).SetSelectable(true).SetExpanded(false)
 						childNode.SetReference(ls)
 						node.AddChild(childNode)
 					}
@@ -121,7 +123,7 @@ func NewCloudWatchPage(app *App) *CloudWatchPage {
 		if event.Key() == tcell.KeyEscape || event.Key() == tcell.KeyEnter {
 			t := page.LogGroups.tree
 			page.app.Application.SetFocus(t)
-			t.SetCurrentNode(t.GetRoot())
+			// t.SetCurrentNode(t.GetRoot())
 		}
 		return event
 	})
@@ -139,10 +141,14 @@ func NewCloudWatchPage(app *App) *CloudWatchPage {
 				page.toggleFullScreen()
 			}
 			page.app.Application.SetFocus(LogGroups.search)
-			LogGroups.tree.SetCurrentNode(nil)
+			// LogGroups.tree.SetCurrentNode(nil)
 			return nil
 		}
 		return event
+	})
+
+	LogGroups.Flex.SetBlurFunc(func() {
+		// LogGroups.tree.SetCurrentNode(nil)
 	})
 
 	//*******************************************
@@ -154,15 +160,18 @@ func NewCloudWatchPage(app *App) *CloudWatchPage {
 
 	LogContent.SetFocusFunc(func() {
 		app.Footer.Update(kindLogContent)
-		switch ref := LogGroups.tree.GetCurrentNode().GetReference().(type) {
-		case api.LogGroup:
-			LogContent.SetTitle(ref.LogGroupName)
-		case api.LogStream:
-			LogContent.SetTitle(ref.LogStreamName)
+		if node := LogGroups.tree.GetCurrentNode(); node != nil {
+			switch ref := node.GetReference().(type) {
+			case api.LogGroup:
+				LogContent.SetTitle(ref.LogGroupName)
+			case api.LogStream:
+				LogContent.SetTitle(ref.LogStreamName)
+			}
 		}
 		LogContent.SetBorderStyle(tcell.Style{}.Foreground(c.Color3))
 		LogContent.SetTitleColor(c.Color7)
 	})
+
 	LogContent.SetBlurFunc(func() {
 		app.Footer.Update(kindLogContent)
 		LogContent.SetBorderStyle(tcell.Style{}.Foreground(c.Foreground2))
@@ -177,7 +186,6 @@ func NewCloudWatchPage(app *App) *CloudWatchPage {
 		}
 		if event.Rune() == 'F' {
 			page.toggleFullScreen()
-			// page.app.Application.Draw()
 		}
 		return event
 	})
