@@ -1,73 +1,75 @@
-# TODO
+# Roadmap
 
-- change to aws sdk
-- improve logs
-  - not json use Texthandler like in go by example
+## Mist
 
-- Error handling in aws commands
-  - not json use Texthandler like in go by example
-- footer
-  - implement loader
-  - implement messages
+- [ ] [v0.1] Just as task manager
+- [ ] [v0.1] save favorites in file by profile
+- [ ] [v0.1] Loader
+- [ ] [v0.1] Change region
 
-### Cloudtrail
+---
 
-### IAM
+- [ ] [v0.2] Direct link to aws console like lazygit
+- [ ] [v0.2] Add Testing
+- [ ] [v0.2] devbox or nix
 
-### EC2
+---
 
-- show table
-- configure fields
-- actions
-  - stop
-  - start
-  - terminate, confirmation with same name as instance
-- ssh
+- [ ] [v0.X] Change to aws sdk
+- [ ] [v0.X] Theme config in file
 
-### Cloudwatch
+## Cloudwatch
 
-> [!BUG] FIX:
-> search, expand log group, seach again, expand gets broken
+- [ ] [v0.1] List logs
+- [ ] [v0.1] Tail
 
-- Logs
-  - show last logs
-  - tree for log groups y logs
-  - tail - check demos
-  - search logs
-  - dump to file
+---
 
-  ### Bugs
+- [ ] [v0.2] Open log in $EDITOR
 
-- load log groups, search until list is empty, enter, j or k to move within the empty list
+## S3
 
-### S3
+- [ ] [v0.1] List files
+- [ ] [v0.1] Download
 
-- show current dir inside middle column
-- download preview (cat) and edit
-- remember last selectin
+---
 
-### Config
+- [ ] [v0.2] FD
 
-- Config file
-  - theme
-  - services
-  - fields for table
+## EC2
 
-# MISC
+- [ ] [v0.1] List instances
+- [ ] [v0.1] Ssh
+- [ ] [v0.1] Basic actions start stop
 
-## Refereces
+## ECS y ECR
 
-> - ./references/tview/demos
-> - ./references/lazysql/
+- [ ] [v0.2] List
 
-## Roadmap
+---
 
--config file
--theming
--graphics
+- [ ] [v0.X] Deploy??
 
-- [ ] Logs
-  - [ ] tail
-  - [ ] search logs
-  - [ ] color
-- [ ] https://github.com/rivo/tview/issues/662
+## Elastic beanstalk
+
+- [ ] [v0.2] List aps
+- [ ] [v0.2] Actions, restart, stop
+
+## Lamda
+
+- [ ] [v0.2] List lamdas
+- [ ] [v0.2] Download code
+
+---
+
+- [ ] [v0.X] Deploy
+
+## Cloudtrail
+
+- [ ] [v0.2] Event history
+- [ ] [v0.2] Event detail
+
+## RDS
+
+- [ ] [v0.x] List instances
+- [ ] [v0.x] Start/stop
