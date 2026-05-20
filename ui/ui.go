@@ -116,9 +116,9 @@ func NewApp() *App {
 		AddItem(app.Footer, 2, 0, 1, 1, 0, 0, true)
 		// Model:       &api.Model{},
 	app.Application = tview.NewApplication()
-	if _, err := app.apiClient.GetProfiles(); err != nil {
-		app.ShowErr(err.Error())
-	}
+	// if _, err := app.apiClient.GetProfiles(); err != nil {
+	// 	app.ShowErr(err.Error())
+	// }
 
 	// Init pages
 	app.ProfileModal = NewProfileList(app)

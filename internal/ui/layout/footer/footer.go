@@ -43,7 +43,7 @@ func (m Model) View() string {
 	var leftSection string
 
 	if m.error != nil {
-		leftSection = "Error: " + m.error.Error()
+		leftSection = m.error.Error()
 	}
 	w := lipgloss.Width(rightSection)
 	s := m.styles.main.Width(m.ctx.ScreenWidth-w).Render(leftSection) +

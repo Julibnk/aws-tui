@@ -31,7 +31,7 @@ type Model struct {
 	serviceList servicelist.Model
 
 	//Pages
-	visiblePage    common.PageState
+	visiblePage    *common.ServicePage
 	cloudwatchpage cloudwatchpage.Model
 	s3page         s3page.Model
 	rdspage        rdspage.Model
@@ -55,7 +55,7 @@ func NewModel(profile string, region string) Model {
 		s3page:         s3page.New(ctx),
 		rdspage:        rdspage.New(ctx),
 		ec2page:        ec2page.New(ctx),
-		visiblePage:    common.EmptyPage,
+		visiblePage:    nil,
 
 		profile: profile,
 	}
@@ -63,16 +63,11 @@ func NewModel(profile string, region string) Model {
 
 func (m Model) Init() tea.Cmd {
 
-	slog.Debug("Init")
+	// slog.Debug("Init")
 	// return m.loader.spinner.Tick
-	return func() tea.Msg {
+	return aws.Sso(m.profile)
 
-		return nil
-	}
 }
-
-// TODO: check
-type errMsg error
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
@@ -97,16 +92,17 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case tea.WindowSizeMsg:
 		m.onWindowSizeChanged(msg)
-	case aws.ErrorMsg:
 
-		//TODO: Check save duplicate
-		m.footer.SetError(msg.Error)
-		m.error = msg.Error
+	case aws.AwsError:
+		//TODO: error is duplicated in footer and model
+		slog.Error(msg.Error())
+		m.footer.SetError(msg)
+		m.error = msg.Unwrap()
 
-	case errMsg:
+	case error:
 		m.error = msg
+
 	case servicelist.ChangePageMsg:
-		slog.Debug("changePageMsg", "pageId", msg)
 		m.visiblePage = msg.PageId
 
 	default:
@@ -124,6 +120,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 
 }
+
 func (m Model) View() tea.View {
 
 	s := strings.Builder{}
@@ -196,7 +193,7 @@ func updatePages(m Model, msg tea.Msg) (Model, tea.Cmd) {
 func renderPages(m Model) string {
 
 	switch m.visiblePage {
-	case common.EmptyPage:
+	case nil:
 		return lipgloss.Place(m.ctx.ScreenWidth,
 			m.ctx.ScreenHeight-2,
 			lipgloss.Center,
@@ -210,15 +207,21 @@ func renderPages(m Model) string {
 		return m.ec2page.View()
 	case common.RdsPage:
 		return m.rdspage.View()
-
 	default:
 		return ""
 	}
 }
 
+// Sets visible page from OUTSIDE bubbleta. From inside must be done with a Cmd
+func (m *Model) SetVisiblePage(vp *common.ServicePage) {
+	m.visiblePage = vp
+}
+
+func (m *Model) SetShowServiceList(visible bool) {
+	m.serviceList.SetVisible(visible)
+}
+
 func (m *Model) onWindowSizeChanged(msg tea.WindowSizeMsg) {
-	// slog.Debug("Widt", msg.Width)
-	// slog.Debug("Height", msg.Height)
 	m.ctx.ScreenHeight = msg.Height
 	m.ctx.ScreenWidth = msg.Width
 

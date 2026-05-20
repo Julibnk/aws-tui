@@ -40,6 +40,7 @@ type Model struct {
 	Region       string
 	Profiles     []Profile
 	LogGroups    []LogGroup
+	LogStreams   map[string][]LogStream
 	Tail         string
 	Ec2Instances []EC2
 	Bucket       string

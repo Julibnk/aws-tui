@@ -1,8 +1,8 @@
 package servicelist
 
 import (
+	"errors"
 	"fmt"
-	"io"
 	"strings"
 
 	"charm.land/bubbles/v2/key"
@@ -11,7 +11,6 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/julibnk/aws-tui/internal/context"
 	"github.com/julibnk/aws-tui/internal/ui/common"
-	"github.com/julibnk/aws-tui/internal/ui/constants"
 )
 
 type Model struct {
@@ -36,19 +35,17 @@ type filter struct {
 }
 
 type ChangePageMsg struct {
-	PageId common.PageState
+	PageId *common.ServicePage
 }
 
-const favIconOn = " "
-const favIconOff = " "
 const listWidth = 45
 
 func New(ctx *context.Context) Model {
 	items := []list.Item{
-		newItem(constants.KindCloudWatch),
-		newItem(constants.KindEc2),
-		newItem(constants.KindS3),
-		newItem(constants.KindRds),
+		newItem(common.CloudwatchPage),
+		newItem(common.S3Page),
+		newItem(common.EC2Page),
+		newItem(common.RdsPage),
 	}
 	l := list.New(items, itemDelegate{}, listWidth, 20)
 
@@ -97,9 +94,17 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 		if key.Matches(msg, m.keymaps.selectItem) {
 			m.SetVisible(false)
 			cmd = func() tea.Msg {
-				return ChangePageMsg{
-					PageId: common.PageState(m.list.Index() + 1),
+				if itm, ok := m.list.SelectedItem().(item); ok {
+					return ChangePageMsg{
+						PageId: itm.service,
+					}
+
+				} else {
+					return errors.New("Invalid page in service list")
 				}
+
+				// itm := a.(item)
+
 			}
 			cmds = append(cmds, cmd)
 		}
@@ -175,20 +180,6 @@ func newKeyMap() keymaps {
 	}
 }
 
-type item struct {
-	service constants.Service
-	fav     bool
-}
-
-func newItem(s constants.Service) item {
-	return item{
-		service: s,
-		fav:     false,
-	}
-}
-
-func (i item) FilterValue() string { return string(i.service) }
-
 type styles struct {
 	item         lipgloss.Style
 	selectedItem lipgloss.Style
@@ -210,55 +201,6 @@ func newStyles() styles {
 		switchSel:    lipgloss.NewStyle().Background(color.Color3).Foreground(color.Background),
 		switchUnsel:  lipgloss.NewStyle().Background(color.Background2),
 	}
-}
-
-type itemDelegate struct {
-	styles *styles
-}
-
-func (d itemDelegate) Height() int  { return 1 }
-func (d itemDelegate) Spacing() int { return 0 }
-func (d itemDelegate) Update(msg tea.Msg, list *list.Model) tea.Cmd {
-	return nil
-}
-
-// Toggle favorite in a service list item
-func (itm *item) SetToggleFav() {
-	if itm.fav == true {
-		itm.fav = false
-	} else {
-		itm.fav = true
-	}
-}
-
-// Item favorite getter
-func (itm item) Fav() bool {
-	return itm.fav
-}
-
-func (d itemDelegate) Render(w io.Writer, m list.Model, index int, listItem list.Item) {
-	itm, ok := listItem.(item)
-	if !ok {
-		return
-	}
-
-	str := fmt.Sprintf("%d. %s", index+1, itm.service)
-	margin := listWidth - lipgloss.Width(str) - 4
-
-	if itm.Fav() {
-		str = str + " " + d.styles.favorite.MarginLeft(margin).Render(favIconOn)
-	} else {
-		str = str + " " + d.styles.favorite.MarginLeft(margin).Render(favIconOff)
-	}
-
-	fn := func(s ...string) string {
-		if index == m.Index() {
-			return d.styles.selectedItem.Render("> " + strings.Join(s, " "))
-		}
-		return d.styles.item.Render(strings.Join(s, " "))
-	}
-
-	fmt.Fprint(w, fn(str))
 }
 
 func (m *Model) SetVisible(visible bool) {

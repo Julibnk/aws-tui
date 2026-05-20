@@ -95,7 +95,6 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 
 	switch msg := msg.(type) {
 	case aws.LogGroupMsg:
-
 		var itms []list.Item
 
 		// m.logGroupList.SetItems(msg)
@@ -103,7 +102,6 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 			itms = append(itms, itm)
 		}
 		m.logGroupList.SetItems(itms)
-
 	}
 
 	return m, tea.Batch(cmds...)

@@ -2,14 +2,17 @@
 
 ## Mist
 
-- [ ] [v0.1] Just as task manager
+- [x] [v0.1] Just as task manager
 - [ ] [v0.1] save favorites in file by profile
 - [ ] [v0.1] Loader
 - [ ] [v0.1] Change region
+- [ ] [v0.1] Docs
+  - readme
+  - cobra help
 
 ---
 
-- [ ] [v0.2] Direct link to aws console like lazygit
+- [ ] [v0.2] Direct link to aws console like lazygit prs
 - [ ] [v0.2] Add Testing
 - [ ] [v0.2] devbox or nix
 
@@ -30,6 +33,8 @@
 ## S3
 
 - [ ] [v0.1] List files
+  - Load visible data + 1 more |prev|actual|inside|cached(invisible)
+  - Add pagination
 - [ ] [v0.1] Download
 
 ---
