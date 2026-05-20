@@ -19,70 +19,42 @@ func NewApiClient(m *Model) *Client {
 	}
 }
 
-func (c *Client) GetProfiles() (*[]Profile, error) {
-
-	var stdout []byte
-	var err error
-
-	cmd := exec.Command(
-		"aws",
-		"configure",
-		"list-profiles",
-	)
-	if stdout, err = cmd.CombinedOutput(); err != nil {
-		slog.Error(err.Error())
-		return nil, errors.New("Couldn't retrieve aws profiles")
-	}
-
-	for _, name := range strings.Split(string(stdout), "\n") {
-		if name == "" {
-			continue
-		}
-		prof := Profile{
-			Name: name,
-		}
-		c.model.Profiles = append(c.model.Profiles, prof)
-	}
-
-	return &c.model.Profiles, nil
-}
-
 // AwsSso veryfies if there is a valid sso session, if not it will try to
 // create it
-func (c *Client) AwsSso(profile string) error {
-
-	// First we check if there is a valid token
-	stdout, err := exec.Command(
-		"aws",
-		"sts",
-		"get-caller-identity",
-		"--profile", profile,
-	).CombinedOutput()
-
-	slog.Debug("sso get caller identity", slog.String("stdout", string(stdout)))
-	if err == nil {
-		return nil
-	}
-
-	cmd := exec.Command(
-		"aws",
-		"sso",
-		"login",
-		"--profile", profile,
-	)
-
-	if err := cmd.Start(); err != nil {
-		slog.Error(err.Error())
-		return errors.New("coudn't log in with sso")
-	}
-
-	if err := cmd.Wait(); err != nil {
-		slog.Error(err.Error())
-		return errors.New("coudn't log in with sso")
-	}
-
-	return nil
-}
+// func (c *Client) AwsSso(profile string) error {
+//
+// 	// First we check if there is a valid token
+// 	stdout, err := exec.Command(
+// 		"aws",
+// 		"sts",
+// 		"get-caller-identity",
+// 		"--profile", profile,
+// 	).CombinedOutput()
+//
+// 	slog.Debug("sso get caller identity", slog.String("stdout", string(stdout)))
+// 	if err == nil {
+// 		return nil
+// 	}
+//
+// 	cmd := exec.Command(
+// 		"aws",
+// 		"sso",
+// 		"login",
+// 		"--profile", profile,
+// 	)
+//
+// 	if err := cmd.Start(); err != nil {
+// 		slog.Error(err.Error())
+// 		return errors.New("coudn't log in with sso")
+// 	}
+//
+// 	if err := cmd.Wait(); err != nil {
+// 		slog.Error(err.Error())
+// 		return errors.New("coudn't log in with sso")
+// 	}
+//
+// 	return nil
+// }
 
 func (c *Client) DescribeLogGroups(profile string) (*[]LogGroup, error) {
 
@@ -113,37 +85,6 @@ func (c *Client) DescribeLogGroups(profile string) (*[]LogGroup, error) {
 	}
 	return &c.model.LogGroups, nil
 
-}
-
-func (c *Client) DescribeLogStreams(profile string, logGroup *LogGroup) error {
-	var logStreams []LogStream
-	var stdout []byte
-	var err error
-
-	cmd := exec.Command(
-		"aws",
-		"logs",
-		"describe-log-streams",
-		"--log-group-name", logGroup.LogGroupName,
-		"--profile", profile,
-		"--query", "logStreams[*]",
-		"--order-by", "LastEventTime",
-		"--max-items", "20",
-		"--descending",
-	)
-
-	if stdout, err = cmd.CombinedOutput(); err != nil {
-		slog.Error(err.Error())
-		return err
-	}
-
-	json.Unmarshal(stdout, &logStreams)
-
-	for _, ls := range logStreams {
-		logGroup.LogStreams = append(logGroup.LogStreams, ls)
-	}
-
-	return nil
 }
 
 func (c *Client) LogsTail(profile string, log string) (string, error) {

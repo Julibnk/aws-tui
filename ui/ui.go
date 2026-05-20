@@ -19,6 +19,8 @@ const (
 	CHEVRON_LEFT
 	CHEVRON_RIGHT
 	CHEVRON_UP
+	STAR_ON
+	STAR_OFF
 )
 
 var icons = map[Icon]string{
@@ -29,6 +31,9 @@ var icons = map[Icon]string{
 	CHEVRON_LEFT:  "\U000f0141",
 	CHEVRON_RIGHT: "\U000f0142",
 	CHEVRON_UP:    "\U000f0143",
+
+	STAR_ON:  "\\udb81\\udcce", //󰓎
+	STAR_OFF: "\\udb81\\udcce", //
 }
 
 type App struct {
@@ -111,9 +116,9 @@ func NewApp() *App {
 		AddItem(app.Footer, 2, 0, 1, 1, 0, 0, true)
 		// Model:       &api.Model{},
 	app.Application = tview.NewApplication()
-	if _, err := app.apiClient.GetProfiles(); err != nil {
-		app.ShowErr(err.Error())
-	}
+	// if _, err := app.apiClient.GetProfiles(); err != nil {
+	// 	app.ShowErr(err.Error())
+	// }
 
 	// Init pages
 	app.ProfileModal = NewProfileList(app)

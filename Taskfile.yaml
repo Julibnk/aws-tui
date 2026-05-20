@@ -1,0 +1,44 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+
+version: "3"
+
+# vars:
+#   PROFILE: Hello, world!
+#   REGION: Hello, world!
+
+tasks:
+  default:
+    desc: Print a greeting message
+    cmds:
+      - echo "{{.GREETING}}"
+    silent: true
+
+  build: go build -o ./taws .
+
+  run:*:*:
+    desc: "Build and run profile and region"
+    vars:
+      PROFILE: "{{index .MATCH 0}}"
+      REGION: "{{index .MATCH 1}}"
+    cmds:
+      - task: build
+      - ./taws --profile "{{.PROFILE}}" --region "{{.REGION}}"
+
+  debug:*:*:
+    desc: "Build and debug with profile and region"
+    vars:
+      PROFILE: "{{index .MATCH 0}}"
+      REGION: "{{index .MATCH 1}}"
+    cmds:
+      - task: build
+      - dlv ./taws --profile "{{.PROFILE}}" --region "{{.REGION}}"
+
+  log:
+    cmds:
+      - rm -f ./tmp/log.log
+      - |
+        tail -F ./tmp/log.log | sed -E \
+          -e $'s/level=ERROR/\033[31m&\033[0m/' \
+          -e $'s/level=WARN/\033[33m&\033[0m/' \
+          -e $'s/level=INFO/\033[32m&\033[0m/' \
+          -e $'s/level=DEBUG/\033[90m&\033[0m/'
